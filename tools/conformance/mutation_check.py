@@ -745,9 +745,16 @@ def strip_outside_variant(text, code, line_offset=0, *, judge_by="open"):
         strip_all = getattr(L, "strip_markers", None) or L._strip_markers
         return strip_all(text)
     out, prev = [], 0
+    spans = getattr(code, "spans", None) or {}
     for m in L.COMBINED_MARKER.finditer(text):
         at = m.start() if judge_by == "open" else m.end()
         if line_offset + text.count("\n", 0, at) + 1 in code:
+            continue
+        # §3.5 (v1.12) is not what this battery mutates, but the reference applies
+        # it through the same seam, so the unmutated variant must too.
+        line = line_offset + text.count("\n", 0, m.start()) + 1
+        column = m.start() - (text.rfind("\n", 0, m.start()) + 1)
+        if any(a <= column < b for a, b in spans.get(line, ())):
             continue
         out.append(text[prev:m.start()])
         prev = m.end()
@@ -770,7 +777,11 @@ def judge_marker_variant(marker, code, *, judge_by="open"):
     if judge_by == "close":
         # `raw` is the marker's own bytes, so its newlines are its span.
         line += marker.raw.count("\n")
-    return line not in code
+    if line in code:
+        return False
+    # §3.5 (v1.12), applied as the reference applies it, by the opener's column.
+    spans = getattr(code, "spans", None) or {}
+    return not any(a <= marker.column < b for a, b in spans.get(marker.line, ()))
 
 
 # Each row is a reading of §3.3 an implementer could arrive at honestly, and the
@@ -839,7 +850,7 @@ FENCE_MUTATIONS = [
 # `_fence_modules` above documents and which this file has already made once.
 
 
-def row_cells_variant(line, *, outer_pipes="required", trim="ascii"):
+def row_cells_variant(line, content=frozenset(), *, outer_pipes="required", trim="ascii"):
     """§5.6 rule 1 plus the cell rule, with the two readings that change what a
     row IS. `outer_pipes="optional"` is GFM's own rule, which §5.6 deliberately
     refuses; `trim="unicode"` is what `str.strip()` does when nobody names the
@@ -896,7 +907,7 @@ def row_cells_variant(line, *, outer_pipes="required", trim="ascii"):
         cell_spans = [
             (max(ms, start + 1) - (start + 1), min(me, end) - (start + 1))
             for ms, me in spans
-            if start < ms and me <= end
+            if start < ms and me <= end and (ms + leading, me + leading) not in content
         ]
         cell = L._remove_spans(working[start + 1 : end], cell_spans)
         if trim == "unicode":
@@ -914,7 +925,8 @@ _REAL_CHILD_BODY = L.child_body
 
 
 def child_body_variant(text, code=None, line_offset=0, kind="list",
-                       markers_already_stripped=False, *, encode="escaped"):
+                       markers_already_stripped=False, *, encode="escaped",
+                       quoted="keep"):
     """§5.6 Body and hash steps 4 and 5, with the reading that drops the escape.
 
     `encode="none"` joins the trimmed cells with a bare `|` and skips step 4
@@ -927,7 +939,12 @@ def child_body_variant(text, code=None, line_offset=0, kind="list",
         return _REAL_CHILD_BODY(
             text, code, line_offset, kind, markers_already_stripped
         )
-    cells = L._row_cells(text)
+    content = (
+        {(r.start, r.end) for r in L._scan_marker_records(text, line_offset)
+         if not r.marker.malformed and not L._marker_outside_code(r.marker, code)}
+        if code and quoted == "keep" else set()
+    )
+    cells = L._row_cells(text, content)
     if cells is None:
         return ""
     if encode == "none":
@@ -1071,6 +1088,9 @@ ROW_MUTATIONS = [
     # --- body and hash step 4: the escape that makes the join reversible ----
     ("join the cells without escaping, so `a\\ | b` and `a\\|b` collide",
      {"body": {"encode": "none"}}),
+    ("delete a marker quoted in a cell's code span from the row body, as before "
+     "§3.5, so changing the quote leaves the row's hash alone",
+     {"body": {"quoted": "delete"}}),
     # --- rule 2: what starts a candidate -----------------------------------
     ("delete a delimiter marker before validating the delimiter",
      {"candidates": {"delimiter_markers": "strip"}}),
@@ -1115,7 +1135,7 @@ def check_rows(**kw) -> list[str]:
     body_kw = kw.get("body", {})
 
     replacement = {
-        "cells": lambda line: row_cells_variant(line, **cells_kw),
+        "cells": lambda line, content=frozenset(): row_cells_variant(line, content, **cells_kw),
         "candidates": lambda text, code, provenance=None: table_candidates_variant(
             text, code, provenance, **cand_kw
         ),
@@ -1332,7 +1352,8 @@ def check_fence(vectors, **kw) -> list[str]:
         return fence_state_variant(text, **kw)
 
     def lines(text):
-        return state(text)[0]
+        fence = state(text)[0]
+        return L.CodeMask(fence, _REAL_SPANS(text, fence))
 
     def strip(text, code, line_offset=0):
         return strip_outside_variant(text, code, line_offset, **apply_kw)
@@ -1362,6 +1383,299 @@ def check_fence(vectors, **kw) -> list[str]:
         return failed
     finally:
         for m, n, fn in saved:
+            setattr(m, n, fn)
+
+
+# --- SPEC.md §3.5 closed inline code spans (v1.12) -------------------------
+#
+# §3.5 is mostly stops, and a stop is a negative rule: removing it hides a marker
+# the corpus says is live, which only a vector built for that stop can see. Each
+# row is a reading an implementer could arrive at honestly, most of them simpler
+# than the rule, and the corpus must catch every one. The seam is
+# `_inline_code_spans`, which both Python references spell identically and which
+# `code_lines` calls by name, plus the marker test for the one row about judging.
+
+_REAL_SPANS = L._inline_code_spans
+_REAL_JUDGE = L._marker_outside_code
+
+
+_ASCII_RAW_OPENER = re.compile(r"<(?:script|pre|style|textarea)(?![A-Za-z0-9-])",
+                               re.IGNORECASE | re.ASCII)
+
+
+def inline_code_spans_variant(text, fence, *, skip="clean-html", label_strict=True,
+                              raw_opener="folded", bom="strip",
+                              link_resume="label",
+                              pairing="line", unpaired="stop",
+                              lt_stop=True, shaped="stop", escape_stop=True,
+                              pipe_live="stop", raw_html_live=True, blank_restart=True,
+                              html_block=True, strip_containers=True,
+                              html_resume="blank", closed_before_stop="keep",
+                              brace_stop=True, link_stop="skip-safe",
+                              open_label="stop", html_track="all"):
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    if "`" not in normalized:
+        return {}
+    records = L._scan_marker_records(normalized)
+    shaped_ranges = L._merged_record_ranges(records)
+    skip_ranges = shaped_ranges if skip == "all" else L._merged_record_ranges([
+        r for r in records
+        if r.marker.syntax == "html"
+        and not any(c in "<[]{" for c in normalized[r.start + 4:r.end - 3])
+        and "--" not in normalized[r.start + 4:r.end - 3]])
+
+    def shaped_at(at):
+        for a, b in shaped_ranges:
+            if a <= at < b:
+                return (a, b)
+        return None
+
+    def skip_at(at):
+        for a, b in skip_ranges:
+            if a <= at < b:
+                return (a, b)
+        return None
+
+    def opens_before(line, start, left, right):
+        at = left
+        while at < right:
+            found = skip_at(start + at)
+            if found is not None:
+                at = found[1] - start
+                continue
+            char = line[at]
+            if (char == "]" and line[at + 1:at + 2] in ("(", "[")
+                    and link_stop == "skip-safe"):
+                close = line.find(")" if line[at + 1] == "(" else "]", at + 2, right)
+                if close >= 0 and not any(c in L._LINK_UNSAFE for c in line[at + 2:close]):
+                    at = close + 1 if (line[at + 1] == "(" or link_resume == "past") else close
+                    continue
+            if lt_stop and char == "<":
+                return True
+            if brace_stop and char == "{":
+                return True
+            if (link_stop != "none" and char == "]"
+                    and line[at + 1:at + 2] in ("(", "[", ":")):
+                return True
+            if char == "[" and open_label == "any":
+                return True
+            if char == "[" and open_label == "stop":
+                close = line.find("]", at + 1, right)
+                if close < 0 or (label_strict and any(c in "[\\" for c in line[at + 1:close])):
+                    return True
+            at += 1
+        return False
+
+    lines = normalized.split("\n")
+    spans, scanning, offset = {}, True, 0
+    html_open, pending = False, []
+    carry = []  # whole-stretch pairing: a run still open from an earlier line
+    for number, line in enumerate(lines, 1):
+        start = offset
+        offset += len(line) + 1
+        blank = line.strip(" \t") == ""
+        content = (line[1:] if bom == "strip" and number == 1 and line.startswith("\ufeff")
+                   else line)
+        if strip_containers:
+            while (m := L._SPAN_CONTAINER_RE.match(content)) and m.end() > 0:
+                content = content[m.end():]
+        content = content.lstrip(" \t")
+        blocks = L._SPAN_HTML_BLOCKS
+        if raw_opener == "ascii":
+            blocks = ((_ASCII_RAW_OPENER, blocks[0][1]),) + tuple(blocks[1:])
+        opener = (next((c for o, c in blocks if o.match(content)), None)
+                  if content.startswith("<") else None)
+        if html_open:
+            if html_track == "all" and opener is not None and not opener.search(line):
+                pending.append(opener)
+            met = [e for e in pending if e.search(line)]
+            pending = [e for e in pending if not e.search(line)]
+            if html_resume == "immediate" and met and not pending:
+                html_open, scanning = False, True
+                continue
+            if blank and not pending:
+                html_open, scanning = False, True
+            continue
+        if number in fence or blank:
+            scanning = scanning if not blank_restart else True
+            carry = []
+            continue
+        if html_block and content.startswith("<"):
+            html_open = True
+            pending = [opener] if opener is not None and not opener.search(line) else []
+            if html_resume == "immediate" and not pending and opener is not None:
+                html_open = False
+                scanning = True
+            continue
+        if not scanning:
+            continue
+        runs = [(m.start(), m.end()) for m in L._BACKTICK_RUN_RE.finditer(line)]
+        if shaped == "ignore":
+            runs = [r for r in runs if shaped_at(start + r[0]) is None]
+        if pairing == "stretch" and carry:
+            width = carry[0]
+            for k, (a, b) in enumerate(runs):
+                if b - a == width:
+                    spans.setdefault(number, []).append((0, a))
+                    runs = runs[k + 1:]
+                    carry = []
+                    break
+            else:
+                continue
+        found, pos, i, stopped = [], 0, 0, False
+        while i < len(runs):
+            left, right = runs[i]
+            if (opens_before(line, start, pos, left)
+                    or (shaped in ("stop", "opener-only") and shaped_at(start + left) is not None)
+                    or (escape_stop and left > 0 and line[left - 1] == "\\")):
+                stopped = True
+                break
+            width = right - left
+            j = i + 1
+            while j < len(runs) and runs[j][1] - runs[j][0] != width:
+                j += 1
+            if j == len(runs):
+                if unpaired == "skip":
+                    i += 1
+                    continue
+                if pairing == "stretch":
+                    carry = [width]
+                    break
+                stopped = True
+                break
+            if shaped == "stop" and any(shaped_at(start + runs[k][0]) is not None
+                                        for k in range(i + 1, j + 1)):
+                stopped = True
+                break
+            cl, cr = runs[j]
+            if pipe_live == "stop" and "|" in line[right:cl]:
+                stopped = True
+                break
+            if not ((pipe_live in ("stop", "live") and "|" in line[right:cl])
+                    or (raw_html_live and line.startswith("{=html}", cr))):
+                found.append((right, cl))
+            pos = cr
+            i = j + 1
+        else:
+            if opens_before(line, start, pos, len(line)):
+                stopped = True
+        if stopped:
+            scanning = False
+            if closed_before_stop == "drop":
+                found = []
+        if found:
+            spans.setdefault(number, []).extend(found)
+    return spans
+
+
+def judge_by_line_variant(marker, code):
+    """Mask every marker on a line holding a span, instead of judging by column."""
+    if not code:
+        return True
+    if marker.line in code:
+        return False
+    return not (getattr(code, "spans", None) or {}).get(marker.line)
+
+
+SPAN_MUTATIONS = [
+    ("pair a backtick run across lines, the way a parser does within a paragraph",
+     {"pairing": "stretch"}),
+    ("skip a run with no closer on its line and keep pairing after it",
+     {"unpaired": "skip"}),
+    ("drop the `<` stop, so an HTML tag or autolink opening first is not seen",
+     {"lt_stop": False}),
+    ("ignore a backtick inside a marker-shaped string instead of stopping at it",
+     {"shaped": "ignore"}),
+    ("treat a backtick inside a marker-shaped string as an ordinary delimiter",
+     {"shaped": "delimiter"}),
+    ("pair an escaped backtick like any other",
+     {"escape_stop": False}),
+    ("mask a span holding a `|`, which GFM splits across table cells",
+     {"pipe_live": "mask"}),
+    ("leave a span holding a `|` live but keep pairing after it, though GFM's cell "
+     "split has already re-paired every run after it",
+     {"pipe_live": "live"}),
+    ("mask pandoc's raw-inline span, `...`{=html}",
+     {"raw_html_live": False}),
+    ("let a stop last to the end of the document rather than to a blank line",
+     {"blank_restart": False}),
+    ("scan a line that begins an HTML block as inline text",
+     {"html_block": False}),
+    ("test a line for an HTML block without setting a list or quote prefix aside",
+     {"strip_containers": False}),
+    ("resume scanning on the line after an HTML block's end condition",
+     {"html_resume": "immediate"}),
+    ("discard the spans a line closed before the scan stopped on it",
+     {"closed_before_stop": "drop"}),
+    ("mask every marker on a line holding a span, judging by line, not by column",
+     {"judge": "line"}),
+    ("accept a closer inside a marker-shaped string, as CommonMark does and "
+     "markdown-it-py sometimes does not",
+     {"shaped": "opener-only"}),
+    ("drop the `{` stop, so an MDX comment can supply a delimiter",
+     {"brace_stop": False}),
+    ("drop the link stop, so a destination, title or label can take a backtick",
+     {"link_stop": "none"}),
+    ("stop at every `](`, ordinary links included",
+     {"link_stop": "all"}),
+    ("drop the open-label stop",
+     {"open_label": "none"}),
+    ("stop at every `[`, task-list checkboxes included",
+     {"open_label": "any"}),
+    ("track only the first HTML block opener, not one met after its container ends",
+     {"html_track": "first"}),
+    ("count a label closed by any `]`, a nested or escaped one included",
+     {"label_strict": False}),
+    ("resume past a passed-over label's `]` instead of on it, so `[a][x](`)` slips",
+     {"link_resume": "past"}),
+    ("pass over every marker-shaped string unread, an MDX one or one whose body holds "
+     "a `<` or `[` included",
+     {"skip": "all"}),
+    ("match the raw-text names by ASCII case only, missing markdown-it-py's `<ſcript>`",
+     {"raw_opener": "ascii"}),
+    ("let a byte-order mark hide a block opener on the first line, which pandoc strips",
+     {"bom": "keep"}),
+]
+
+
+def check_spans(**kw) -> list[str]:
+    """Run the parse/lint/stamp vectors with §3.5 mutated. Returns the names that
+    fail, which is what "the corpus catches this misreading" means."""
+    import importlib
+    import run_py
+
+    judge = kw.pop("judge", "column")
+    mods = [L, importlib.import_module("markstay.lint")]
+    importlib.import_module("markstay.stamp")
+    mods.append(sys.modules["markstay.stamp"])
+    saved = []
+    try:
+        for m in mods:
+            if hasattr(m, "_inline_code_spans"):
+                saved.append((m, "_inline_code_spans", m._inline_code_spans))
+                m._inline_code_spans = lambda text, fence: inline_code_spans_variant(
+                    text, fence, **kw)
+            if judge == "line":
+                for n in ("marker_outside_code", "_marker_outside_code"):
+                    if hasattr(m, n):
+                        saved.append((m, n, getattr(m, n)))
+                        setattr(m, n, judge_by_line_variant)
+        failed = []
+        for path in sorted((HERE / "spec").glob("*.json")) + sorted((HERE / "gen").glob("*.json")):
+            data = json.loads(path.read_text())
+            verify = run_py.VERIFIERS.get(data["category"])
+            if verify is None or data["category"] not in ("parse", "lint", "stamp"):
+                continue
+            for v in data["vectors"]:
+                try:
+                    ok, _ = verify(v)
+                except Exception:  # noqa: BLE001
+                    ok = False
+                if not ok:
+                    failed.append(f"{data['tier']}/{data['category']}:{v.get('name', '?')}")
+        return failed
+    finally:
+        for m, n, fn in reversed(saved):
             setattr(m, n, fn)
 
 
@@ -1588,6 +1902,28 @@ def main(argv=None) -> int:
                 wrong += 1
                 print(f"  HOLE uncaught: {label}")
 
+    span_vectors = check_spans()  # unmutated: the baseline must be clean
+    print(f"\n§3.5 inline code span mutations (parse + lint + stamp corpus)\n")
+    if span_vectors:
+        wrong += 1
+        print("  FAIL baseline: the unmutated variant disagrees with the corpus, so "
+              "this battery has drifted from the reference and every row below is "
+              "meaningless.")
+        for f in span_vectors[:5]:
+            print(f"         - {f}")
+    else:
+        print("  ok   baseline: the unmutated §3.5 scan reproduces every vector")
+        for label, kw in SPAN_MUTATIONS:
+            caught = check_spans(**dict(kw))
+            if caught:
+                print(f"  ok   caught ({len(caught)}): {label}")
+                if verbose:
+                    for f in caught:
+                        print(f"         - {f}")
+            else:
+                wrong += 1
+                print(f"  HOLE uncaught: {label}")
+
     row_vectors = check_rows()  # unmutated: the baseline must be clean
     print(f"\n§5.6 row-recognition mutations (optional `rows` profile)\n")
     if row_vectors:
@@ -1633,6 +1969,7 @@ def main(argv=None) -> int:
 
     total_mutations = (len(MUTATIONS) + len(PRODUCER_MUTATIONS)
                        + len(FENCE_MUTATIONS) + len(FENCE_APPLY_MUTATIONS)
+                       + len(SPAN_MUTATIONS)
                        + len(ROW_MUTATIONS) + len(CARRIER_MUTATIONS))
     print(f"\n{total_mutations - wrong}/{total_mutations} mutations behaved as declared")
     if wrong:

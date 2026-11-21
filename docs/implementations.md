@@ -3,7 +3,7 @@
 markstay has three cores across Python, JavaScript, and Rust, plus a remark tree
 adapter that reuses the JavaScript core. A shared, language-neutral **conformance
 corpus** checks the [specification](spec.md), including the §8 content hash and
-§9 recovery scoring. The 0.15.0 package family implements specification v1.11;
+§9 recovery scoring. The 0.16.0 package family implements specification v1.12;
 optional capabilities and each runner's scope are listed below.
 
 | Language | Package | Install | Source |

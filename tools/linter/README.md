@@ -174,11 +174,11 @@ in a pipeline, read `--json` or the return tuple.
  document callers compute `code_lines(text)` once and filter against it, on the
  frontmatter-blanking precedent.
 
- Three things it deliberately does not cover, in each case because seeing them
- needs the block parser the baseline exists to avoid: indented code blocks, inline
- code spans, and a fence the line scan cannot see (one carrying a blockquote
- marker, or indented more than three spaces, as a fence inside a nested list item
- is). A marker there is still a marker. The sharpest case is a fence whose opener
+ Two things it deliberately does not cover, in each case because seeing them
+ needs the block parser the baseline exists to avoid: indented code blocks, and a
+ fence the line scan cannot see (one carrying a blockquote marker, or indented more
+ than three spaces, as a fence inside a nested list item is). A marker there is
+ still a marker. The sharpest case is a fence whose opener
  shares its line with a list marker (`- ` then the backticks): the line scan
  cannot see it open and reads the *closing* line as an opener instead. With no
  later fence-shaped line that phantom runs to the end of the document and every
@@ -186,6 +186,22 @@ in a pipeline, read `--json` or the return tuple.
  back, except for the block that straddles the close, which stays unstampable
  because a fence was open when it started. Either way it fails closed , nothing is
  stamped and nothing is rewritten , but nothing is identified either.
+
+- **A closed inline code span is content too** (`../SPEC.md` §3.5, v1.12). A marker
+ that opens inside one is content in the same three senses. `code_lines` returns a
+ `CodeMask`: still the set of fence lines every line test asks about, plus the
+ content columns of each closed span, which only the marker test reads, by the
+ opener's column (`Marker.column`). The span scan pairs backtick runs a line at a
+ time and stops for the rest of the paragraph at anything that could make a
+ renderer read the marker as a live comment: a run with no closer on its line, a
+ span holding a `|` (a table cell boundary), a backtick inside a marker-shaped
+ string, an escaped backtick, a `<` or `{` outside markers, a `]` opening a link
+ destination, label or definition (an ordinary link is passed over), a `[` left
+ open, or an HTML block, tracked through any block that begins after its container
+ ends. A span followed by pandoc's `{=html}` is left live. So the scan reads every
+ marker a renderer keeps and sometimes more, never fewer;
+ `../eval/code_spans/differential.py` checks that against markdown-it-py, pandoc and
+ remark-mdx.
 
 - **Leading YAML frontmatter is metadata, not a block.** It is skipped by both
  segmenters: never a block, never stamped, never hashed. Without this, a

@@ -130,7 +130,7 @@ Wire it into the hook manager your repo already runs.
     # .pre-commit-config.yaml
     repos:
       - repo: https://github.com/markstaymd/markstay-py
-        rev: v0.15.0
+        rev: v0.16.0
         hooks:
           - id: markstay
     ```

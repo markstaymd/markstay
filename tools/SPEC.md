@@ -1,5 +1,5 @@
-# markstay specification, version 1.11
-<!-- stay:umd0IOWq hash=sha256:6334f9dccc6b -->
+# markstay specification, version 1.12
+<!-- stay:umd0IOWq hash=sha256:586e8721c46a -->
 
 Status: **normative, stable.** This is the markstay standard, not a proposal.
 Version 1 pins the marker grammar, attachment model, hashing, and recovery
@@ -40,11 +40,15 @@ quotes sit at separate places in it. It also makes a relocated id an error (§11
 an edit types a block between another block and its trailing marker, and stops a
 writer inserting a marker into a leading span that §5.3 rejects as frontmatter only
 for a blank line, which a frontmatter reader outside markstay may still parse as YAML.
+**Version 1.12 extends §3.3 to a closed inline code span** (§3.5): a marker quoted inside
+one is content, found by a line scan that stops wherever CommonMark could read the marker
+as a live comment, so a quoted example is no longer a stay and a stay is never lost to
+the scan. pandoc's raw-inline span, `` `…`{=html} ``, stays a marker.
 The reference linter (`linter/`), the resolver used by the attachment eval
-(`eval/attachment/`), and the Python writer implement version 1.11. The JavaScript
+(`eval/attachment/`), and the Python writer implement version 1.12. The JavaScript
 and Rust cores implement the mandatory rules and decline optional child identity. Where this document and the reference code disagree, this document is
 authoritative and the code is a bug.
-<!-- stay:DraQ5ZPq hash=sha256:38aecb003606 -->
+<!-- stay:DraQ5ZPq hash=sha256:125aa816516d -->
 
 **Version 1.3 adds §5.5 and §9.2**, which let a **direct list item carry its own
 stay**, addressed inside its list rather than as a block of its own. It is an
@@ -309,11 +313,12 @@ recognise the construct without the block parser §5.2 exists to avoid:
  the rule's real limit and it is not a small one**: a tutorial that shows its example
  inside a blockquote is exactly the document §3.3 exists to protect, and it is not
  protected. §5.4 records what remains divergent there.
-- **Inline code spans.** A marker inside backticks on a prose line stays a marker.
- That is the shape pandoc's native `markdown` writer produces when it mangles a
- trailing marker, and a mangled marker a tool can still see is better than one that
- has silently stopped existing.
-<!-- stay:8WxOfiF9 hash=sha256:be669712000b -->
+- **Inline code spans**, which a line rule cannot recognise: a span is a pairing of
+ backtick runs, not a property of a line. §3.5 covers a closed one with a scan of its
+ own (v1.12), and keeps pandoc's mangled form a marker for the reason this bullet
+ gave until then: a mangled marker a tool can still see is better than one that has
+ silently stopped existing.
+<!-- stay:8WxOfiF9 hash=sha256:5929f93b45ef -->
 
 **Migration**, in two cases that behave differently, and the second is the one to warn
 about:
@@ -399,11 +404,11 @@ row scan rather than a judgement about what a character means.
 
 **Two boundaries go with it.** A record that ends at HTML's `--!>` spelling is not
 closed for a CommonMark renderer, so `x<!-- c --!>` is not masked and still refuses; and
-§3.3 decides what a marker is before this does, so a marker-shaped string inside a fenced
-code block is content and is not masked either. §5.4's exclusion is a different question,
+§3.3 and §3.5 decide what a marker is before this does, so a marker-shaped string inside a
+fenced code block or a closed inline code span is content and is not masked either. §5.4's exclusion is a different question,
 about which lines of a document are content rather than about what can capture a marker,
 so it takes any marker whatever it carries.
-<!-- stay:KVrodDSD hash=sha256:f4d2b4d24b7a -->
+<!-- stay:KVrodDSD hash=sha256:215c76f53d09 -->
 
 Without this the rule refuses a carrier because of a marker this specification wrote,
 which makes child identity **single-shot per container**: the second item of a stamped
@@ -632,6 +637,150 @@ to authors is what reduces the exposure in practice. The harness is `eval/write_
 
 **Rules for readers.** None. This section binds writers only.
 <!-- stay:IQms4lI1 hash=sha256:f62af77a006a -->
+
+### 3.5 A closed inline code span is content (v1.12)
+<!-- stay:B3fIK9X8 hash=sha256:66e5366fbb7f -->
+
+A marker-shaped string that **opens** inside a closed inline code span is content, not
+markup, in the three senses §3.3 gives a fenced block: it identifies no block, it is not
+removed from a body before hashing (§8), and it does not make the block that contains it
+stamped (§5). A string is judged by where its opener, `<!--` or `{/*`, sits, as §3.3
+judges one by the line it opens on.
+<!-- stay:SJyInr1D hash=sha256:a2a37e69578d -->
+
+This is the case §3.3 left open, and the documents it damages are the ones §3.3 was
+written for, one step removed: a review, a handover or a tracker that quotes an example
+inline. Two quotes of one example on a line were a duplicate id no restamp could clear,
+and a single quote was a stay that no tool owned.
+<!-- stay:6ojl24xe hash=sha256:8532426dafe4 -->
+
+**Finding a closed span** is a left-to-right scan of each line, run over each stretch of
+consecutive lines that are neither blank nor inside a §3.3 fence, since a code span
+crosses neither. The scan reads LF-normalized text (§8).
+<!-- stay:epiFkj5r hash=sha256:c2658a1405b7 -->
+
+1. A run of backticks opens a span, and the next run of **the same length on the same
+ line** closes it. Runs of other lengths between them are content of the span. The scan
+ resumes after the closer.
+2. A line whose content starts with `<`, once any `>` and list-marker prefixes and any
+ spaces or tabs are set aside, begins an HTML block. On the first line a U+FEFF
+ byte-order mark at the very start of the document is set aside too, as pandoc strips
+ it; a U+FEFF anywhere else is ordinary text. An HTML block and an HTML block has no inline
+ content. A block that begins with `<!--`, `<?`, `<!` and an ASCII letter, `<![CDATA[`,
+ or one of `<script`, `<pre`, `<style` or `<textarea` not followed by an ASCII letter,
+ digit or `-` runs to the first line holding its end condition, `-->`, `?>`, `>`, `]]>`, or for the four tag
+ names any one of `</script>`, `</pre>`, `</style>` or `</textarea>` (case-insensitive,
+ not necessarily the one that opened it), across blank lines if it must: CommonMark's
+ types 1 to 5. The four names match ASCII case-insensitively and also with U+017F in
+ place of `s` and U+0130 or U+0131 in place of `i`, the only other characters
+ markdown-it-py's Unicode case folding matches there. Any other block runs to a blank
+ line. A block opened inside a list item ends
+ with the item, and a new one can begin on the next line, so while a block is open
+ every such opener met on a later line is tracked as well. The scan resumes at the
+ first blank line after every end condition it has seen is met, and not before,
+ because the line holding an end condition may already be paragraph text that runs on
+ into the next.
+<!-- stay:Th7mbYDW hash=sha256:5cfeccb1a530 -->
+
+The scan **stops for the rest of the stretch** at the first of the following, and the
+spans it has already closed stand. A **passed-over marker** is an HTML-form
+marker-shaped string whose body, between `<!--` and `-->`, holds none of `<`, `[`, `]`
+or `{` and no `--`, so that it opens nothing even for a renderer that declines it as a
+comment. The scan passes over one unread. Every other marker-shaped string is read like
+the text around it: an MDX-form one is ordinary text to CommonMark, so a `<` or `[` in
+its quoted value is live there, and its own `{` stops the scan. Each is met between spans, except a backtick inside a
+marker-shaped string, which stops the scan wherever it falls. Each is a place where a
+renderer could read the marker as a live comment and a line scan cannot tell:
+<!-- stay:pO7ZLZdZ hash=sha256:8cc1fea1713a -->
+
+- a run with no closer on its line, which CommonMark may close from a later line,
+ re-pairing every run after it;
+- a span whose content holds a `|`. GFM splits a table row's cells before any inline
+ scan, so a pair of runs in different cells is no span to a renderer, and every pairing
+ after it follows a split this scan cannot see;
+- a backtick run inside a marker-shaped string, whether it would open the span, close
+ it, or fall between the two. CommonMark reads such a run as a delimiter or not
+ according to whether it accepts the string as a comment, and markdown-it-py, scanning
+ a link label ahead, does not always close a span on a run inside a comment that
+ CommonMark closes on;
+- a backtick run directly behind a backslash, which CommonMark escapes outside a span;
+- a `<` outside a passed-over marker, which can open an HTML tag or an autolink.
+ CommonMark gives those and code spans equal precedence and lets the first to open
+ win, and a tag can run on across lines;
+- a `{` outside a passed-over marker, which opens an MDX expression, an MDX
+ comment included, and no backtick inside one is a delimiter to an MDX parser;
+- a `]` outside a passed-over marker and followed by `(`, `[` or `:`, where a link
+ or image destination, a title, a reference label or a link reference definition takes raw text, backticks included,
+ before any span is looked for. An ordinary link is passed over instead: a `](` or `][`
+ whose text up to the first `)` or `]` closes before the next run and holds no
+ backtick, `<`, `{`, `(`, `[`, backslash, `"` or `'` takes nothing a span could need.
+ The scan resumes after a destination's `)`, and on a label's closing `]`, which can
+ itself open a destination;
+- a `[` outside a passed-over marker that no `]` closes before the next run, a
+ link label still open. Only a `]` with no `[` or backslash between it and the `[`
+ closes it, since a nested or escaped bracket closes nothing. CommonMark
+ reads the span after it, and markdown-it-py, scanning the label ahead, can leave it
+ unclosed. A task-list checkbox, `[ ]` or `[x]`, closes at once and does not stop the
+ scan.
+<!-- stay:PzbyH08k hash=sha256:900e8d0206df -->
+
+One closed span is left live, and a marker-shaped string inside it is a marker:
+<!-- stay:hrjarCWB hash=sha256:c1d91091cd44 -->
+
+- a span followed immediately by `{=html}`, pandoc's raw-inline syntax, which declares
+ the content HTML rather than code. That is the shape pandoc's native `markdown` writer
+ gives a trailing marker, and the reason §3.3 gave for leaving spans alone holds for it:
+ a mangled marker a tool can still see is better than one that has silently stopped
+ existing.
+<!-- stay:HMnBAFvN hash=sha256:fadaad7189ce -->
+
+```text
+Quoting `<!-- stay:example -->` twice, `<!-- stay:example -->`, is two quotes.
+Pandoc's `<!-- stay:p2 -->`{=html} is still a marker.
+```
+<!-- stay:1qkxDMlQ hash=sha256:21f2bd6e9386 -->
+
+**Why the scan may stop so readily.** Each rule above can only leave a marker live. The
+scan therefore reads every marker a renderer keeps as a comment and sometimes more: an
+example it cannot be sure about stays a marker, which is version 1.11's reading of every
+example. The opposite error would lose a stay without a word. A conforming writer cannot
+produce a marker the scan hides: it writes a block marker on its own line, where the HTML
+form opens an HTML block and the MDX form opens an expression, and a child marker last on
+its line (§5.5, §5.6), where no closer follows it. The harness is `eval/code_spans/`. It
+generates documents from the fragments that make inline code hard (backtick runs of
+several lengths, escapes, pipes, `{=html}`, tags and autolinks holding a backtick, links,
+images, labels and reference definitions, MDX comments, HTML block openers and closers
+behind list and quote prefixes, fences, blank lines, CRLF, a leading byte-order mark) and checks every marker the
+scan hides against markdown-it-py with and without GFM tables, with `--pandoc` against
+pandoc's `commonmark` reader, and for an MDX-form marker against remark-mdx. Its README gives the runs and their counts. Its first generator could not build
+a link, an MDX comment or a block that outlives its container, and review found a lost
+stay in each, which is why those stops exist: a measurement covers the fragments it was
+given and no more.
+<!-- stay:xMQPKPiE hash=sha256:53cfd20a580b -->
+
+**What it does to §3.4.** A string §3.5 makes content is not one of a carrier text's
+plain markers either, so §3.4 no longer masks it. At §5.5's carrier the v1.8 span mask
+usually covers it anyway, since it sits inside a closed span; where §3.4's own scan pairs
+the runs differently, its `<` refuses the carrier. At §5.6's row carrier, which keeps the
+full presence rule, its `<` refuses the carrier. Both are the safe direction.
+<!-- stay:IWuFpU4M hash=sha256:099467e0d284 -->
+
+**Migration** has §3.3's two cases:
+<!-- stay:9YjGU0s5 hash=sha256:f6a3871c1f40 -->
+
+1. **The block has its own stay and also quotes a marker inline.** Its body now hashes
+ over the quoted string. If the stay carries a `hash`, it reports drift once and a
+ restamp clears it.
+2. **The quoted string was the block's only stay.** The block has no stay afterwards and
+ needs one minted, which `stamp` does. A duplicate-id error from two quotes of one
+ example disappears with the stays, and so does an orphan or a detachment reported for
+ a quoted id.
+<!-- stay:AZLXC1bY hash=sha256:86bd242be200 -->
+
+**Rules for writers.** None of their own. A writer treats the string as content: a
+restamp or a repair leaves it byte for byte, and a stamp gives its block a stay of its
+own.
+<!-- stay:hTZwKm10 hash=sha256:013130923ba7 -->
 
 ## 4. Marker grammar
 <!-- stay:p3a9OsnE hash=sha256:eba0ba2af4c9 -->
@@ -1056,19 +1205,22 @@ scan: recognising a top-level fence needs neither.
 <!-- stay:yblMeLjb hash=sha256:e466d0b9e36b -->
 
 What remains divergent is what the line rule cannot see: a fence carrying a blockquote
-marker or indented more than three spaces, an indented code block, and an inline code
-span. There the baseline still finds a marker wherever it appears, a tree-based tool
-can tell the same bytes are literal code, and the reference mdast adapter declines to
-bind them. Both readings stay defensible and this spec still does not force one. Authors
-should therefore **keep marker-shaped text out of code spans, indented code, and any
-fence that is quoted or deeply indented**, or expect one tool to see a stay there and
-another not to. **Table-row recognition is the narrow exception for a tool that
+marker or indented more than three spaces, and an indented code block. An inline code
+span left the list in version 1.12, except where §3.5's scan stops short of a span a
+parser would find, or leaves one live on purpose (one holding a `|`, or followed by
+`{=html}`). There the baseline still finds a marker, a tree-based tool can tell the same
+bytes are literal code, and the reference mdast adapter declines to bind them. Both
+readings stay defensible and this spec still does not force one. Authors should
+therefore **keep marker-shaped text out of indented code and any fence that is quoted or
+deeply indented, and quote one inline only in a plain span**: one with no `|` inside it,
+on a line with no `<` before it, in a paragraph with no backtick left unpaired above it,
+or expect one tool to see a stay there and another not to. **Table-row recognition is the narrow exception for a tool that
 implements table-child identity:** §5.6 requires that tool to treat §4 marker spans as
 opaque row-scan tokens outside a §3.3-recognised fence, including inside inline and
 indented code, so cell boundaries and row ownership do not inherit this divergence.
 The mandatory §16 rule for every reader remains narrower: never attribute a marker
 carrying `subhash` to its containing block. It does not require running this scan.
-<!-- stay:cQ4u0Tn2 hash=sha256:810de32fc98e -->
+<!-- stay:cQ4u0Tn2 hash=sha256:e90334d62108 -->
 
 **What version 1.2 changed here.** Version 1.1 stated this condition as "lists
 tight and fences free of internal blank lines", which is case 2 alone. Cases 1 and
@@ -1299,10 +1451,11 @@ table-child segmentation applies the same one. The rule uses a conceptual **mark
 token** while it scans: every part of a marker span
 on a line is one opaque token that is not ASCII whitespace, `\\`, or `|`, and that
 breaks a run of backslashes. Bytes inside the token are never inspected as table
-syntax. The token is deleted only after cell boundaries have been fixed. This is
-what lets a marker value contain `|` without letting marker removal turn a closing
-pipe into an escaped one.
-<!-- stay:cFmVUxy5 hash=sha256:8ffa547059ae -->
+syntax. The token is deleted only after cell boundaries have been fixed, and not at
+all when §3.5 makes it content: its bytes then stay in the cell the row hashes over
+(v1.12). This is what lets a marker value contain `|` without letting marker removal
+turn a closing pipe into an escaped one.
+<!-- stay:cFmVUxy5 hash=sha256:9a96f85c9590 -->
 
 Two marker spans that share any source byte, or one marker span that crosses an LF,
 make every line they touch ineligible as a row line and as a marker-only terminator.
@@ -1320,10 +1473,12 @@ marker among them addresses no row because the candidate is refused.
  row line; if one occurs inside a candidate body, rule 4 refuses that candidate rather
  than bridging across the code. On every other eligible line, §4 marker spans are
  replaced by the opaque tokens above before any delimiter is sought. **For this row
- scan and for row ownership, that token rule also applies inside inline code spans,
- indented code, and any other literal-code form §5.4 otherwise permits a tree reader
- to ignore.** This local rule overrides that latitude: outside a §3.3-recognised fence,
- a parsed marker carrying `subhash` on an accepted body row addresses that row.
+ scan, that token rule also applies inside inline code spans, indented code, and any
+ other literal-code form §5.4 otherwise permits a tree reader to ignore.** For row
+ ownership it applies to all of those except what §3.5 makes content (v1.12): outside
+ a §3.3-recognised fence and outside a closed inline code span §3.5 recognises, a
+ parsed marker carrying `subhash` on an accepted body row addresses that row, and a
+ quoted one addresses nothing.
 1. A line has a **working slice** only when it starts with zero to three **spaces**,
  U+0020, followed by a non-space. Remove those initial spaces, then remove trailing
  ASCII whitespace (space, tab, form feed, vertical tab). A tab is not a leading
@@ -1356,7 +1511,7 @@ marker among them addresses no row because the candidate is refused.
  and starts a candidate, the lines through its successful terminator belong to that
  candidate for this scan whether it succeeds or is refused. A later pair inside that
  extent MUST NOT start a second candidate table.
-<!-- stay:5zNzAzaz hash=sha256:6fdda5703e41 -->
+<!-- stay:5zNzAzaz hash=sha256:90e042587a91 -->
 
 A `|` is **escaped** where an odd number of consecutive `\` immediately precedes it
 in the tokenized working slice, and is a cell delimiter otherwise. A marker token
@@ -1617,9 +1772,10 @@ not byte-exact change.
 <!-- stay:XZ1C6RVN hash=sha256:e11f95608f88 -->
 
 The hash input is the block's body with all markers removed (§3), normalized in
-this order. A marker-shaped string inside a fenced code block is not a marker (§3.3),
-so it stays in the body and is hashed with the rest of it:
-<!-- stay:kRGUAMQN hash=sha256:09856ff76283 -->
+this order. A marker-shaped string inside a fenced code block (§3.3) or a closed inline
+code span (§3.5) is not a marker, so it stays in the body and is hashed with the rest of
+it:
+<!-- stay:kRGUAMQN hash=sha256:df5f5bc0d24d -->
 
 1. **Line endings → LF.** `CRLF` and lone `CR` become `LF`.
 2. **Strip trailing ASCII whitespace** (space, tab, form feed, vertical tab) from
@@ -2065,10 +2221,11 @@ documents.
 | **Granularity disagreement** | granularity pinned to whole blocks (§5.1); loose lists and blank-line fences are handled by CommonMark-tree attachment (§5.2). |
 | **Metadata read as content** (a `status:` flip drifts a hash; the two segmenters disagree about what frontmatter even is) | leading YAML frontmatter is excluded from segmentation under both segmenters (§5.3), so it is never stamped and never hashed. |
 | **A document about markstay damaged by markstay** (an example marker in a fence read as a real stay, so a restamp rewrites the example, the fence cannot be stamped, and two examples sharing an id are a duplicate nothing can clear) | text inside a fenced code block is content, not markup (§3.3). |
+| **A document that quotes markstay damaged by markstay** (a review or tracker quotes an example marker inline, so two quotes of one example are a duplicate and one quote is a stay no tool owns) | a marker-shaped string inside a closed inline code span is content (§3.5), found by a scan that stops wherever a renderer could read it as a comment. |
 | **A carrier captured by the line it shares, or by its own evidence** (a cell ending in a backslash escapes the marker's opening bracket; an unclosed comment, tag or raw-text element takes the marker's closer or its `>`; a `quote` value closes a link title or splits a GFM cell) | a writer refuses a carrier whose text carries a character that can begin a capture, judged by presence rather than by meaning and read outside the plain markers already in that text, writes only an id and a digest there, and mints nothing for a child block it refuses (§3.4). |
 | **A write that changes the rendering** (a marker written on its own line still lands inside a construct the segmenter cannot see) | not solved, and §3.4 says so rather than implying otherwise: a write preserves bytes, not rendering. §5.4's advice to authors is what reduces it, and the tree profile measured at 0 of 2417 documents where the baseline measured 159. |
 | **Scope creep into an annotation product** | core stays at identity + resolution; annotation is a separate, layered spec (§14). |
-<!-- stay:K6J3h42A hash=sha256:d82bb316db1f -->
+<!-- stay:K6J3h42A hash=sha256:a23324e95096 -->
 
 ## 14. Non-goals
 <!-- stay:x3XFUhd4 hash=sha256:2f59dc50d4cf -->
@@ -2076,15 +2233,14 @@ documents.
 - Annotation, comment storage, threads.
 - Transclusion / embedding.
 - Inline-span identity.
-- Recognising **indented** code blocks or **inline** code spans as content the way
- §3.3 recognises a fenced block. Both need context a dependency-free tool does not
- have, and §3.3 states why each is left out. §3.4's v1.8 code-span mask does not
- recognise a span as content either: a marker inside one is still a marker, still
- removed before hashing under §8 like any other marker, and still subject to the
- duplicate-id and drift rules elsewhere in this specification. The mask only changes
- whether a **closed** span's
- content can capture a marker being **inserted** beside it, at one carrier position,
- and it asks nothing about what is inside the span.
+- Recognising **indented** code blocks as content the way §3.3 recognises a fenced
+ block. That needs list context a dependency-free tool does not have, and §3.3 states
+ why it is left out. **Inline** code spans were on this list until version 1.12; §3.5
+ now recognises a closed one, by a scan that stops wherever a parser would be needed
+ to go further. §3.4's v1.8 code-span mask is a different question and stays one: it
+ changes only whether a **closed** span's content can capture a marker being
+ **inserted** beside it, at one carrier position, and asks nothing about what is
+ inside the span.
 - Preserving a document's **rendering** across a write. A write preserves bytes; §3.4
  says where the two differ, and closing the gap would need the two recognitions above
  plus a model of whitespace-preserving elements and MDX expressions.
@@ -2096,7 +2252,7 @@ documents.
 - Provenance tracking and knowledge-graph construction.
 - A backend, accounts, a hosted registry, or any global / cross-repo stay
  namespace.
-<!-- stay:Itv36Vd3 hash=sha256:45c101a70353 -->
+<!-- stay:Itv36Vd3 hash=sha256:79f8b29eb800 -->
 
 (Loose-list and blank-line-fence single-stay attachment was a v1 non-goal; it is
 resolved by CommonMark-tree attachment in v1.1, §5.2. List-item identity was a v1
@@ -2135,8 +2291,16 @@ implements §5.5, MUST apply §3.3: a marker-shaped string inside a fenced code 
 content. It is not recognised as a marker on the read path, not removed from a body
 before hashing, and not treated as its block's stay on the write path. A tool that
 skips this damages the documents most likely to contain marker examples, which are the
-documents that explain markstay to a new adopter.
-<!-- stay:SWyucUOj hash=sha256:36e1e7203a74 -->
+documents that explain markstay to a new adopter. Every conforming tool MUST apply §3.5
+the same way (v1.12): a marker-shaped string that opens inside a closed inline code span,
+found by §3.5's scan exactly as written, is content in the same three senses. For a tool
+that segments with the line rules of §5.1, the scan's stops are part of the rule rather
+than a floor it may improve on, because a tool that recognises more spans than its peers
+reads fewer stays than they do. A tool that reads a CommonMark tree (§5.2) keeps the
+latitude §5.4 gives it: it may treat every code node's text as content, and where that
+reads a span §3.5's scan stops short of, the two answers part company as §5.4
+records.
+<!-- stay:SWyucUOj hash=sha256:1c3981de5c91 -->
 
 Every conforming **writer** MUST apply §3.4 at §5.5's child carrier and §5.6's row
 carrier, the two positions this specification makes a marker share a line with content:
@@ -2182,11 +2346,11 @@ a better bet, not a guarantee (§3.4). The reference linter in `linter/` is such
 **A block stay rewritten in place as a child stay is kept (v1.10).** A linter MUST NOT
 report a dropped id when the marker carrying it was rewritten where it stood, and MUST
 report the id instead as a warning, `ADOPTED_ID`, which does not block. "Marker"
-here means a well-formed marker (§4) in either host form, outside fenced code (§3.3)
+here means a well-formed marker (§4) in either host form, outside code (§3.3, §3.5)
 and outside frontmatter (§5.3), and every comparison runs on the source after §8 step 1
 has normalized its line endings. The id is rewritten where it stood when all of these
 hold:
-<!-- stay:cqd15sWz hash=sha256:01b789a79c20 -->
+<!-- stay:cqd15sWz hash=sha256:f2915a33d9f8 -->
 
 - in the baseline exactly one marker carries the id, of any kind and wherever it
  sits, orphans included, and that marker does not carry the exact `subhash` key; after
@@ -2302,6 +2466,7 @@ NOT stamp, hash, or attach a marker to it.
 
 | Version | What it changed |
 |---------|-----------------|
+| **1.12** | Extends §3.3 to a closed inline code span (§3.5): a marker-shaped string that opens inside one is content, so it identifies no block, is hashed with the body (§8), and does not make its block stamped. The span is found by a left-to-right line scan over each stretch of non-blank lines outside a §3.3 fence, pairing a backtick run with the next run of the same length on its line. The scan stops for the rest of the stretch wherever a renderer could read the marker as a live comment: an unpaired run, a backtick inside a marker-shaped string, an escaped backtick, a `<`, a `{`, a `]` opening a link destination, title, label or definition (an ordinary link is passed over), a `[` left open, or an HTML block, tracked through openers met after its container ends and then to a blank line, with a leading byte-order mark set aside on the first line. A span holding a `|` stops the scan too, and one followed by `{=html}` stays live. Every stop can only leave a marker live, checked against markdown-it-py, pandoc's `commonmark` reader and remark-mdx (`eval/code_spans/`). A quoted marker is no longer one of §3.4's plain markers, so a row carrier that holds one refuses, and in a §5.6 row it owns nothing and stays in the row's hashed body. Migration has §3.3's two cases: a stayed block quoting a marker drifts once, and a block whose only stay was a quote needs one minted. The JavaScript and Rust cores implement it as a mandatory rule (§16). |
 | **1.11** | Makes §9.1 assign blocks exclusively. Before tier 1 the anchors collapse to one per id, the last read. A block committed at a tier is claimed for the weaker tiers, and every stay is evaluated at a tier before any commit there. A duplicated id resolves only among the blocks that carry its marker, by hash and then by quote, and otherwise detaches; it never falls through, so a copy edited after its paste leaves the id on the verbatim original, and an original edited after the paste gives it to the copy. Tier 2 needs the stored hash recorded by one stay and held by one unclaimed block. Tier 3 ranks every block, takes the best unclaimed one as the target and keeps claimed blocks as rivals, so claiming a rival cannot open a margin; stays that select one target all commit if their quotes sit at disjoint places in it, decided exactly by a stated procedure with a cap of 16, and all detach otherwise. The score a detached stay reports is stated. §9.2 tier 0 states its own container rule in full instead of pointing at §9.1, unchanged in behaviour, and §10 names the contest refusal `contested` for a resolver that exposes reasons. §11 defines a relocated id: besides the swap, an id whose block scores under 0.5 against its old text while exactly one block in the run of unowned blocks above scores 0.8 or more, and whose block is not a piece of the old text, is a linter error rather than hash drift; three false reports are accepted and stated. §5.3 adds a writer refusal: a leading span rejected as frontmatter only for a blank line in its payload gets no inserted marker and no minted stay, because other tools still parse it as YAML; recognition and readers are unchanged, and the claim that everything else fails towards a stray warning is narrowed to readers. The grammar, identity, hashing and §9's scoring are unchanged. |
 | **1.10** | Takes one case out of §16's dropped block stay: a block stay rewritten in place as a child stay keeps its id and is reported as a non-blocking warning, `ADOPTED_ID`, instead. The test is lexical and needs no §5.5 or §5.6 segmentation: one marker without `subhash` before the edit and one with it after, on a single line shared with other text, in a block with no multi-line marker whose opening line (its first, or the first after a leading ATX heading and marker-only lines) opens a list item, with no thematic break, empty item, heading-led line or line beginning with `>`, `<`, `|` or a fence from there to the marker, no blank-line-spanning HTML block opened anywhere above it, at the same offset in that block's marker-stripped source, unchanged, whose normalized body no other block in either document has. It covers a tool adopting a hand-written stay on a list item as that item's own stay, which every conforming linter had reported as a drop; the warning keeps a shape the approximation misjudges from passing in silence. It reads the block the linter's own segmenter selects, so the answer agrees inside §5.4's agreement subset and can split outside it. Every other change of a block stay into a child marker in the same document remains a drop. Readers, writers, the grammar, identity, hashing and recovery are unchanged. |
 | **1.9** | Closes a gap in §16's linter requirement. A child stay (§5.5, §5.6) that leaves a document is a dropped id: carried by exactly one marker in the baseline, that marker carrying the exact `subhash` key, and by no marker after the edit. It is an error, reported apart from a dropped block stay so that §16's reader rule still holds, and it is an error when the item went with it, matching a section deleted with its stay. The check compares keys and ids only, so it binds every linter whether or not it implements child identity. Version 1.6's reader rule had been implemented by filtering child markers out of the id index every diff read, and nothing replaced them, so a hand edit that stripped one item's marker was reported clean by every conforming linter. Readers, writers, the grammar, identity, hashing and recovery are unchanged. |
@@ -2315,7 +2480,7 @@ outright and three outside the scope it was reading, and withdrawn. Deciding cor
 | **1.2** | Excludes leading YAML frontmatter from segmentation under both segmenters (§5, §5.3), and restates the two segmenters' agreement condition as the agreement subset (§5.4), which v1.1 stated too narrowly. Normative change to §5; grammar, identity, hashing, and recovery unchanged. A marker already stamped onto frontmatter usually becomes an orphan error. |
 | **1.1** | Adds CommonMark-tree attachment (§5.2) as an optional segmenter, so a loose list, a blank-line fence, or a blockquote with an internal blank line can carry a single stay. Adds no requirement to a baseline tool and changes no marker's meaning; its statement of when the two segmenters agree was corrected in 1.2. |
 | **1.0** | The marker grammar (§3, §4), the identity model (§2, §7), blank-line attachment (§5), hash normalization (§8), quote recovery and the commit rule (§9), the detached state (§10), and the AI editing contract (§11). |
-<!-- stay:wpHe8SeN hash=sha256:34d03e5d40f9 -->
+<!-- stay:wpHe8SeN hash=sha256:c76841a0815b -->
 
 markstay does **not** offer a compatibility guarantee across versions at this
 stage. Where a version corrects a defect, it corrects it rather than carrying the

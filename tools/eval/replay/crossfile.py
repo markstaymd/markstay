@@ -174,13 +174,10 @@ def _real_markers(md: str, blocks: list) -> set[int]:
     """The markers of a parse that do not sit in an inline code span, by object id
     (a marker in a code span is a quoted example, as `replay.real_blocks` treats it)."""
     lines = md.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    seen: Counter = Counter()
 
     def real(mk) -> bool:
         line = lines[mk.line - 1] if 0 < mk.line <= len(lines) else ""
-        at = RP._occurrence(line, mk.raw, seen[(mk.line, mk.raw)])
-        seen[(mk.line, mk.raw)] += 1
-        return not (at >= 0 and any(s <= at < e for s, e in RP._code_spans(line)))
+        return not any(s <= mk.column < e for s, e in RP._code_spans(line))
 
     out = set()
     for b in blocks:

@@ -35,9 +35,12 @@ Version 1.11 makes **content recovery assign blocks exclusively**: a block one s
 claims is not open to a weaker match, and a duplicated id resolves only among the
 blocks that carry it. It also reports an id that an edit moves off its block as
 `RELOCATED_ID`, an error, and stops writers inserting a marker into a leading span
-that other tools may still parse as YAML.
+that other tools may still parse as YAML. Version 1.12 makes **a marker quoted inside a
+closed inline code span content**, as version 1.5 did for a fence, so a review or a
+tracker can quote one inline without acquiring a stay. Its line scan stops wherever a
+renderer could still read the quote as a live comment, and leaves it a marker there.
 
-!!! note "Status: version 1.11, settled"
+!!! note "Status: version 1.12, settled"
     The surface is small and stable. It is also young: real-world use and critique
     will shape later versions. **Write safety is a placement rule, not a guarantee
     that arbitrary Markdown renders identically after stamping.** A child carrier

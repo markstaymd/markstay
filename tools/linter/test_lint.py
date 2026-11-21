@@ -2055,11 +2055,22 @@ def test_a_marker_in_an_opening_fence_info_string_is_not_a_marker():
     assert [b.markers for b in blocks] == [[], []]
 
 
-def test_an_inline_code_span_still_carries_a_marker():
-    # §3.3 declines inline spans on purpose: a mangled marker a tool can still
-    # see beats one that has silently stopped existing.
+def test_an_inline_code_span_is_content_since_v1_12():
+    # §3.5: a closed inline code span is content, as a fence is under §3.3.
     (block,) = L.parse_document("A line showing `<!-- stay:demo -->` inline.\n")
+    assert block.markers == []
+
+
+def test_pandocs_raw_html_span_still_carries_a_marker():
+    # pandoc's native writer mangles a trailing marker into `...`{=html}, which
+    # declares the span HTML. §3.5 keeps it a marker rather than lose the stay.
+    (block,) = L.parse_document("A line `<!-- stay:demo -->`{=html}\n")
     assert [mk.id for mk in block.markers] == ["demo"]
+
+
+def test_two_quotes_of_one_example_are_not_a_duplicate():
+    md = "Quote `<!-- stay:Nested01 -->` and `<!-- stay:Nested01 -->` here.\n"
+    assert L.lint_document(md)[1] == []
 
 
 def test_a_fence_only_shifts_the_markers_inside_it():
@@ -2224,3 +2235,25 @@ if __name__ == "__main__":
     import sys
 
     sys.exit(1 if _run_all() else 0)
+
+
+def test_a_quoted_marker_in_a_row_cell_is_hashed_with_the_row():
+    # §3.5 holds for a §5.6 row too: the quote stays an opaque token for finding
+    # cell boundaries, and stays in the cell text the row hashes over.
+    md = (
+        "| H |\n| --- |\n"
+        "| a `<!-- stay:QUOTE -->` b<!-- stay:row subhash=sha256:5e33ab145a37 --> |\n"
+        "<!-- stay:table -->\n"
+    )
+    bodies = [
+        [c.content for b in L.parse_document(md.replace("QUOTE", q), child_blocks=True)
+         for c in b.children]
+        for q in ("quoted", "changed")
+    ]
+    assert bodies == [["a `<!-- stay:quoted -->` b"], ["a `<!-- stay:changed -->` b"]]
+
+
+def test_code_mask_inequality_against_a_non_set():
+    code = L.code_lines("```\nx\n```\n")
+    assert code != None and code != [] and code != {1}  # noqa: E711
+    assert not (code != {1, 2, 3}) and code == {1, 2, 3}

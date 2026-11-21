@@ -313,7 +313,7 @@ VERIFIERS = {
 # implements. A profile a runner has never HEARD of is a failure rather than a
 # skip, so adding a category to the corpus without touching the runners cannot
 # pass as silence. §16 keeps §5.5 and §5.6 segmentation optional, so declining
-# `rows` or `items` is conforming; running 530 of 531 core vectors is not.
+# `rows` or `items` is conforming; running 579 of 580 core vectors is not.
 KNOWN_PROFILES = {"rows", "items"}
 ADVERTISED_PROFILES = {"rows", "items"}  # the Python reference implements §5.5 and §5.6
 
@@ -326,8 +326,8 @@ PROFILE_CATEGORIES = {"rows": "rows", "items": "items"}
 # the numerator, so `419/419 (419 core)` passes and reads like success. The JS and
 # Rust runners have pinned these since the profile landed; this is the canonical
 # runner holding the same guarantee its own README claims.
-CORE_VECTORS = 531
-PROFILE_VECTORS = {"rows": 32, "items": 9}
+CORE_VECTORS = 580
+PROFILE_VECTORS = {"rows": 34, "items": 9}
 
 
 def main(argv=None) -> int:

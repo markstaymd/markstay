@@ -237,36 +237,32 @@ def _code_spans(line: str) -> list[tuple[int, int]]:
     return spans
 
 
-def _occurrence(line: str, raw: str, n: int) -> int:
-    """Start of the n-th (0-based) occurrence of `raw` on `line`, or -1. Markers
-    come out of the parser in document order, so the n-th marker with this text
-    on this line is the n-th occurrence of it: a quoted example and an identical
-    real marker on one line each find their own span."""
-    at = -1
-    for _ in range(n + 1):
-        at = line.find(raw, at + 1)
-        if at < 0:
-            return -1
-    return at
-
-
 def real_blocks(md: str) -> tuple[list, int]:
     """Content blocks with every marker that sits inside an inline code span
-    removed, and how many were removed. SPEC.md §3.3 reads such a marker as a
-    marker on purpose, but in this corpus every one is a quoted example
-    (`<!-- stay:x -->` in prose), and left in it shows up as a duplicate id or as a
-    cross-file move between two documents quoting the same example."""
+    removed, and how many were removed. In this corpus every one is a quoted
+    example (`<!-- stay:x -->` in prose), and left in it shows up as a duplicate id
+    or as a cross-file move between two documents quoting the same example.
+
+    Since SPEC.md §3.5 (v1.12) the parser leaves most of them out itself, and
+    those are counted from its code mask. The filter below still runs, because
+    §3.5's scan stops short where CommonMark could read a marker as live and this
+    harness pairs backticks without stopping, which on this corpus is right."""
     lines = md.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     blocks = [b for b in L.parse_document(md) if b.index >= 0]
-    quoted = 0
-    seen: Counter = Counter()  # (line, raw) -> markers of that text already placed
+    text = L._blank_frontmatter("\n".join(lines))
+    code = L.code_lines(text)
+    quoted = sum(
+        1
+        for mk in L.find_markers(text)
+        if not mk.malformed and mk.line not in code and not L._marker_outside_code(mk, code)
+    )
     for b in blocks:
         keep = []
         for mk in b.markers:
             line = lines[mk.line - 1] if 0 < mk.line <= len(lines) else ""
-            at = _occurrence(line, mk.raw, seen[(mk.line, mk.raw)])
-            seen[(mk.line, mk.raw)] += 1
-            if at >= 0 and any(s <= at < e for s, e in _code_spans(line)):
+            # The parser carries the opener's column, so a quoted example and an
+            # identical real marker on one line each find their own position.
+            if any(s <= mk.column < e for s, e in _code_spans(line)):
                 quoted += 1
             else:
                 keep.append(mk)

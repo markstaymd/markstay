@@ -35,14 +35,14 @@ filter applies to lint, diff, and commit-check reports.
 - **`tree/`** , §5.2-only vectors consumed solely by the remark adapter. The
   string runners would fail them by design, so they are not part of the core.
 
-Core count today: **531** (291 `spec/` + 240 `gen/`, 22 files).
+Core count today: **580** (340 `spec/` + 240 `gen/`, 22 files).
 
 ## Optional profiles
 
 A corpus file MAY declare a top-level `"profile"`. There are two, both in
 `rows/`:
 
-- `rows` (`rows/rows.json`): SPEC.md §5.6 table-row identity, 32 vectors.
+- `rows` (`rows/rows.json`): SPEC.md §5.6 table-row identity, 34 vectors.
 - `items` (`rows/items.json`): SPEC.md §5.5 list-item identity, 9 vectors. It
   shares the directory and not the name, because these vectors are not rows: a
   runner that advertised `rows` would otherwise claim list items it never
@@ -60,17 +60,17 @@ runner, and the note on each says which:
   adding a category to the corpus without touching the runners would pass as
   silence, which is the exact failure this project exists to catch.
 - `ADVERTISED_PROFILES` , what this runner implements. Both Python references
-  advertise both profiles and report `572/572 (531 core, 9 items, 32 rows)`.
-  JavaScript and Rust decline both and report `531/531 core`.
+  advertise both profiles and report `623/623 (580 core, 9 items, 34 rows)`.
+  JavaScript and Rust decline both and report `580/580 core`.
 - `CORE_VECTORS` , the core count, asserted so a whole file dropping out of
   collection is caught by something other than a smaller number nobody read.
 - `PROFILE_VECTORS` , the same guarantee for each ADVERTISED profile, so a runner
-  that implements `rows` cannot quietly run 31 of its 32. The declared set must
+  that implements `rows` cannot quietly run 33 of its 34. The declared set must
   equal `ADVERTISED_PROFILES`: reading it with a `.get()` and skipping a missing
   entry would reinstate exactly the hole the count closes. **Only the two Python
   runners carry it**, because only they advertise a profile; JavaScript and Rust
   pin the declined counts directly instead, asserting
-  `declined == ["items:9", "rows:32"]`.
+  `declined == ["items:9", "rows:34"]`.
 
 A declining runner still **vendors** the profile's vectors. A runner that cannot
 see a profile cannot prove it declined one.
