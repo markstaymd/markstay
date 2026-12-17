@@ -318,6 +318,15 @@ every marker onto one block: then every id scans the whole document above it,
 and N = 250 takes 28 s here, 13 s in JavaScript and 6.6 s in Rust. Every id
 there is correctly reported as relocated.
 
+The body score is quadratic in the length of the two bodies, and a list is one
+block, so the scan settles what it can in linear time first: from the shared prefix
+or suffix, from the lengths, and from there being no free block above long enough to
+score 0.8. A 145,000-character list with one or two items edited takes 0.1 to 0.2 s
+here and in JavaScript and 0.02 s in Rust. The ratio is still computed when an
+unmarked block of similar length was typed directly above a long block that also
+changed in more than one place: 4.3 s here at 20,000 characters, and four times that
+for each doubling.
+
 ## Programmatic use
 
 `parse_document`, `lint_document`, and `lint_diff` are importable and all take a
