@@ -6,7 +6,8 @@ as ground truth via the linter's regeneration diff, strip the markers, run the
 resolver on the stripped text, and score recovery against the gold mapping,
 bucketed by the measured before/after similarity of each block.
 
-Needs an API key: source ~/.credentials/unlock.sh first.
+A live run needs a key in the environment: MARKSTAY_EVAL_API_KEY for the Anthropic
+models, OPENAI_API_KEY for gpt4o, MOONSHOT_API_KEY for kimi.
 
     python run_llm_attach_eval.py --models sonnet
     python run_llm_attach_eval.py --models sonnet,gpt4o --docs doc1,doc2 --adversarial

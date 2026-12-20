@@ -1,7 +1,7 @@
 """Dogfood-simulation runner: realistic 'update this document' passes over a
 stay-seeded Markdown corpus, scored by the §11 regeneration diff.
 
-Needs an Anthropic key: export ANTHROPIC_API_KEY first.
+Needs an Anthropic key in MARKSTAY_EVAL_API_KEY.
 
     python run_dogfood.py --smoke                       # one cheap cell, sanity
     python run_dogfood.py --models sonnet --sample 12   # the real run

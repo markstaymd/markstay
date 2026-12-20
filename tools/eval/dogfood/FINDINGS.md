@@ -102,11 +102,11 @@ protection.
 
 ## Stamping gap
 
-The seed-density prep exposed a current implementation gap: neither production stamper
-does CommonMark tree attachment yet. The dependency-free blank-line stamper can place
-markers inside code fences that contain blank lines, so those files had to be skipped
-for the dense control. That implementation work is tracked separately.
+At the time of this run neither production stamper did CommonMark tree attachment, and
+the blank-line stamper could place markers inside code fences that contain blank lines,
+so those files were skipped for the dense control.
 
-Spec v1.1 already defines optional CommonMark-tree attachment. The implementation work
-is to make the stampers use that path when requested, so fenced code blocks and loose
-lists are stamped as CommonMark blocks instead of blank-line chunks.
+Neither holds now. The blank-line stampers place no marker inside a fence, and leave a
+fence that contains blank lines without a stay. The Python package's
+`markstay stamp --commonmark` stamps such a fence, and a loose list, as one block. The
+JavaScript and Rust stampers have no CommonMark mode.

@@ -35,6 +35,13 @@ python replay.py          # writes results.json, results.md, sanity.md (about 4 
 python test_replay.py     # self-tests (about 3 minutes; reads git history)
 ```
 
+A run at the pinned commit reproduces every attachment number in the committed
+`results.{json,md}`. Two counts under Cost come from the live linter and differ: it
+reports `DROPPED_ID` 310 times where the committed report has 311, and `DUPLICATED_ID`
+0 times where it has 1. Both differences come from one example id quoted in inline code,
+which the linter reads as content since spec v1.12 (§3.5). The reports number the
+umbrella's private working documents instead of naming them.
+
 `--rev` moves the corpus off its pinned commit, `--ks` picks the commit gaps
 (default `1,5,20,50`), `--jobs` sets the pool size, and `--dump PATH` writes every
 k = 20 misattachment under the repaired truth as JSON for reading.

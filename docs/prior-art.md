@@ -221,8 +221,9 @@ about how much an instruction alone can do.
   ([Zhu et al., EMNLP 2026](https://arxiv.org/abs/2609.04061)). markstay's own
   [evaluation](evaluation.md) found its instruction lifts marker survival to 96-100%
   in a single edit. Together these papers say not to read that as holding across long
-  multi-step sessions, which is why the post-edit linter, not the instruction, is the
-  part of the contract that has to hold.
+  multi-step sessions. The instruction is still [the only control that prevents a
+  loss](agent-loop.md#what-to-take-from-this); the post-edit linter has to run after
+  every edit to report the ones it misses.
 - **A lint gate inside the edit loop works.** SWE-agent's editor rejects an edit that
   fails a lint and lets the agent retry; removing the gate lowered its score
   ([Yang et al., 2024](https://arxiv.org/abs/2405.15793)). The same shape applies to a
@@ -239,10 +240,12 @@ about how much an instruction alone can do.
 
 Two gaps are worth stating. No paper found measures whether a model keeps an
 HTML-comment id through a rewrite, so markstay's own [evaluation](evaluation.md) is
-still the only direct evidence. And nothing validates or refutes the thresholds of the
-quote-recovery step (§9); a corpus of aligned real revisions such as Re3-Sci
-([Ruan et al., ACL 2024](https://arxiv.org/abs/2406.00197)) is a ready way to measure
-them.
+still the only direct evidence. And no paper found validates or refutes the thresholds of
+the quote-recovery step (§9). markstay's
+[own replay](evaluation.md#ids-against-id-free-matching) scores them as shipped, on one
+project's history, and does not vary them; a corpus of aligned real revisions such as
+Re3-Sci ([Ruan et al., ACL 2024](https://arxiv.org/abs/2406.00197)) is a ready way to
+measure them on other people's edits.
 
 ## Closest existing standards
 

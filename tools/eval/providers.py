@@ -2,7 +2,8 @@
 
 Anthropic via the official async SDK; OpenAI-compatible families (OpenAI,
 Moonshot/Kimi) via raw httpx so no extra packages are needed. Keys come from the
-environment (source ~/.credentials/unlock.sh before running).
+environment: MARKSTAY_EVAL_API_KEY for the Anthropic models, OPENAI_API_KEY for
+gpt4o and gpt4o-mini, MOONSHOT_API_KEY for kimi.
 """
 
 import os
@@ -31,9 +32,9 @@ OPENAI_COMPAT = {
 # silently switches from subscription auth to API billing (so its own tokens are
 # charged to the eval's credit, and a reasoning-heavy session can outspend the
 # measurement it was launched to run), and the claude.ai identity resolves to null,
-# which makes the Gmail / Calendar / Drive connectors disappear. Both are recorded
-# in ~/.claude/CLAUDE.md; the second cost a session on 2026-07-31 and the first was
-# hit on 2026-08-16 launching the sub-block measurement.
+# which makes the Gmail / Calendar / Drive connectors disappear. Both have happened:
+# the second cost a session on 2026-07-31 and the first was hit on 2026-08-16
+# launching the sub-block measurement.
 #
 # A namespaced name keeps the two apart: this process gets a paid key, and Claude
 # Code keeps its subscription auth, from the same shell at the same time.

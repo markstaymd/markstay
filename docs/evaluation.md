@@ -39,7 +39,8 @@ without re-running the models.
 ## What the data says
 
 **1. Syntax choice barely matters.** Every inline syntax scores ~55-67% naive and
-100% instructed. The HTML comment is marginally best in the naive case (67% vs 55%),
+100% instructed, except the MDX comment at 97.5%: one of its 40 instructed cells lost
+every marker. The HTML comment is marginally best in the naive case (67% vs 55%),
 but the gap is within noise. There is no LLM-durability reason to prefer a visible or
 attribute syntax over the HTML comment.
 
@@ -60,15 +61,14 @@ HTML comments. Told to preserve them, the same model kept 10 of 10.
 **3. Frontmatter placement does not help; it hurts.** Putting ids in a YAML
 frontmatter map instead of inline scores *worse* (45% naive / 84% instructed): models
 rewrite or drop the frontmatter block. Moving identity out of the prose within the same
-file does not protect it; it is the only syntax that fails to reach 100% even when
-instructed.
+file does not protect it, and no inline syntax falls below 97.5% when instructed.
 
 **4. Model tier is a minor effect, and the finding holds across vendors.** Overall
 survival was roughly GPT-4o-mini 70% / Haiku 73% / Kimi 76% / Sonnet 82% / Opus 90%.
 Better models preserve a little more, but the instruction dominates the model. Adding
 a third vendor family (Moonshot's Kimi K2.6) corroborates the headline: 100% instructed
-survival on every inline syntax, so the preservation-contract result is not specific to
-Anthropic or OpenAI.
+survival on every inline syntax but the MDX comment, which lost one cleanup cell of
+eight, so the preservation-contract result is not specific to Anthropic or OpenAI.
 
 ## Conclusions
 

@@ -6,8 +6,8 @@ break almost entirely at machine-edit time, and that the marker *syntax* barely
 matters; what matters is a two-part contract (SPEC.md §11):
 
 1. **Tell the editing agent to keep the markers** , a preservation instruction.
-   With it, marker survival goes from near-zero on a naive rewrite to 100% across
-   every inline syntax and every vendor family tested.
+   With it, HTML-comment survival reached 100% on every task and every vendor
+   family tested, where a naive "clean this up" pass wipes most of them.
 2. **Catch silent loss after the edit** , a post-edit lint that exits non-zero.
    The reference linter already does this; here it is wired into a commit hook so
    the catch is automatic.

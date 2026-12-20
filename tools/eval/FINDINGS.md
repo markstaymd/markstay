@@ -22,7 +22,8 @@ get the headroom; non-reasoning models stop well under both.
 
 **1. Syntax choice barely matters.** Every inline syntax (HTML comment, Pandoc
 `{#id}`, kramdown IAL, Obsidian `^id`, visible `[id]` tag, MDX comment) scores
-~55-67% naive and 100% instructed. The HTML comment is marginally best in the
+~55-67% naive and 100% instructed, except the MDX comment at 97.5%: one of its 40
+instructed cells lost every marker. The HTML comment is marginally best in the
 naive case (67% vs 55%) but the gap is within noise. There is no LLM-durability
 reason to prefer a visible or attribute syntax over the HTML comment.
 
@@ -42,17 +43,18 @@ most (37%). Told to preserve them, both recover to ~96-100%: a spot check of a
 naive cleanup stripped 0 of 10 HTML comments, and the same model told to preserve
 kept 10 of 10.
 
-**3. Out-of-band does not help; it hurts.** Putting ids in a YAML frontmatter map
-instead of inline scores *worse* (45% naive / 84% instructed): models rewrite or
-drop the frontmatter block. Keeping identity out of the prose does not protect it.
-It is the only syntax that fails to reach 100% even when instructed.
+**3. Frontmatter placement does not help; it hurts.** Putting ids in a YAML
+frontmatter map instead of inline scores *worse* (45% naive / 84% instructed):
+models rewrite or drop the frontmatter block. Moving identity out of the prose
+within the same file does not protect it, and no inline syntax falls below 97.5% when
+instructed.
 
 **4. Model tier is a minor effect, and the finding holds across vendors.**
 gpt4o-mini 70% / haiku 73% / kimi 76% / sonnet 82% / opus 90% overall. Better
 models preserve a little more, but the instruction dominates the model. Adding a
 third vendor family (Moonshot's Kimi K2.6) corroborates the headline: 100%
-instructed survival on every inline syntax, the out-of-band frontmatter again the
-sole laggard. The preservation-contract result is not specific to Anthropic or
+instructed survival on every inline syntax but the MDX comment, which lost one
+cleanup cell of eight, with the out-of-band frontmatter again the laggard. The preservation-contract result is not specific to Anthropic or
 OpenAI.
 
 ## Conclusions for the spec
@@ -66,7 +68,8 @@ OpenAI.
      markstay document ("preserve every `<!-- stay:... -->` marker exactly").
   2. A post-edit linter that detects dropped, duplicated, or relocated ids and
      flags drift, so silent loss becomes a caught error.
-- **Do not pursue frontmatter / sidecar placement for durability.** It is worse.
+- **Do not pursue frontmatter placement for durability.** It is worse. A separate
+  sidecar file was not tested.
 - Generated, non-semantic ids remain preferable: nothing to tempt a model into
   "improving" them.
 

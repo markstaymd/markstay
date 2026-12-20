@@ -99,9 +99,9 @@ genuine edits, and it is precisely the tier these numbers stress-tested.
 **4. The §11 AI-editing contract is honoured in practice.** 0 of 336 ids were
 dropped, duplicated, or relocated by the instructed rewrites (excluded = 0). An
 instructed rewrite preserves marker attachment essentially perfectly, corroborating
-the marker-survival eval's "100% instructed" result from a second direction and
-re-confirming that the durable deliverable is the preservation contract, not the
-marker syntax.
+the marker-survival eval's instructed result (97.5-100% on inline syntaxes) from a
+second direction and re-confirming that the durable deliverable is the preservation
+contract, not the marker syntax.
 
 ## Conclusions for the spec
 

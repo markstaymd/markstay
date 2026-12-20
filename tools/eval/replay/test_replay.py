@@ -14,6 +14,7 @@ disagrees on the corpus is the failure that matters here.
 
 from __future__ import annotations
 
+import json
 import random
 import sys
 
@@ -330,6 +331,41 @@ def test_structural_and_lcs_agree_on_pinned_pairs():
             S = A.Scores()
             agree &= A.arm_structural(anchors, after, S) == A.arm_lcs(anchors, after, S)
     check("structural and lcs give the same answers on pinned pairs", agree)
+
+
+def test_reports_do_not_name_working_docs():
+    plan, old = "PLAN_X.md", "archive/2026-01/TRACKING_X.md"
+    docs = [old, "SPEC.md", plan, "eval/PLAN_X/notes.md", "eval/TRACKING.md"]
+    names = RP.redactions(docs)
+    check("only working docs are redacted, each to its own name",
+          names == {plan: "private working doc 1", old: "private working doc 2"})
+    # One of each shape a document name takes in `res`, scored documents included.
+    res = {
+        "corpus": [{"doc": plan, "marked": 2}, {"doc": "SPEC.md", "marked": 3}],
+        "skipped": [{"doc": old, "marked_revisions": 1}],
+        "per_doc": {"primary": {"20": {plan: {"ladder": 1}, old: {"ladder": 2}}}},
+        "largest_doc_20": plan,
+        "sanity": {"sample": [plan + "#a@1..2"], "repair_sample": ["repair:" + old + "#b@1..2"]},
+        "rev": "0" * 40,
+        "none": None,
+    }
+    got = RP.redact(res, names)
+    check("every shape is redacted", "PLAN_X" not in json.dumps(got) and "TRACKING_X" not in json.dumps(got))
+    check("two working docs stay two rows", len(got["per_doc"]["primary"]["20"]) == 2)
+    check("a sample key keeps its id and commits",
+          got["sanity"] == {"sample": ["private working doc 1#a@1..2"],
+                            "repair_sample": ["repair:private working doc 2#b@1..2"]})
+    check("nothing else changes", got["corpus"][1] == res["corpus"][1] and got["rev"] == res["rev"])
+    RP.configure(globs=["**/*.md"])
+    check("a selection by glob in the umbrella is redacted too", RP.redactions(docs) == names)
+    RP.configure(root="/", out="/nonexistent")
+    check("another repository keeps its names", RP.redactions(docs) == {})
+    RP.configure()
+    published = json.loads((RP.HERE / "results.json").read_text())
+    text = (RP.HERE / "results.md").read_text()
+    check("the committed results name no working doc",
+          not any(RP.WORKING_DOC.search(s["doc"]) for s in published["corpus"] + published["skipped"])
+          and not any(RP.WORKING_DOC.search(w) for w in text.split("`")))
 
 
 def main():

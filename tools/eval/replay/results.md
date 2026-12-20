@@ -24,7 +24,7 @@ Markers inside an inline code span are quoted examples and are left out (`real_b
 | `SPEC_DECISIONS.md` | 58 | 45 | 40 | 247 | 0 | 1 |
 | `eval/attachment/FINDINGS.md` | 11 | 6 | 29 | 60 | 0 | 0 |
 
-Carry an id somewhere in their history but have fewer than two stamped revisions of their own (stamped / with any id): `TRACKING_WORK.md` (1/1), `archive/2026-10/TRACKING_WORK_HISTORY.md` (0/0), `eval/openknowledge/sources/authored-P5.md` (1/1), `eval/openknowledge/sources/authored-P7.md` (1/1).
+Carry an id somewhere in their history but have fewer than two stamped revisions of their own (stamped / with any id): `private working doc 1` (1/1), `private working doc 2` (0/0), `eval/openknowledge/sources/authored-P5.md` (1/1), `eval/openknowledge/sources/authored-P7.md` (1/1).
 
 ## Pairs
 

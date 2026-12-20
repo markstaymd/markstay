@@ -4,9 +4,9 @@
 Mitigation #1 from the marker-survival eval (`../eval/FINDINGS.md`): the single
 biggest lever on whether stays survive a machine edit is not the marker syntax,
 it is whether the editing agent was *told* to keep the markers. A naive
-full-document rewrite strips nearly every marker; the same rewrite with a
-preservation instruction keeps 100% across every inline syntax and every vendor
-family the eval tested. This module is the canonical source of that instruction
+"clean this up" pass strips most markers; the same pass with a preservation
+instruction kept every HTML-comment marker, on every vendor family the eval
+tested. This module is the canonical source of that instruction
 (SPEC.md §11, the AI editing contract) and a tiny tool to drop it into a prompt.
 
 The instruction text here is the normative phrasing of SPEC.md §11. It folds in

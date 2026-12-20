@@ -14,7 +14,8 @@ model's output, but the demo is deterministic and free to reproduce.
     python demo.py --live --model sonnet # rewrite live to prove it isn't cherry-picked
     python demo.py --capture --model sonnet --task reword   # regenerate the fixture
 
-`--live`/`--capture` need a key: source ~/.credentials/unlock.sh first.
+`--live`/`--capture` need a key in the environment: MARKSTAY_EVAL_API_KEY for the
+Anthropic models, OPENAI_API_KEY for gpt4o, MOONSHOT_API_KEY for kimi.
 """
 
 from __future__ import annotations
@@ -137,8 +138,8 @@ def render(meta: dict, rows: list, s: dict, live: bool) -> str:
     L.append("the worst case , markers fully gone , and the stored evidence still finds most blocks.")
     L.append("")
     if not live:
-        L.append("Reproduce against a live model (needs an API key):")
-        L.append("  source ~/.credentials/unlock.sh && python demo.py --live --model sonnet")
+        L.append("Reproduce against a live model (needs an Anthropic key in MARKSTAY_EVAL_API_KEY):")
+        L.append("  python demo.py --live --model sonnet")
         L.append("")
     return "\n".join(L)
 

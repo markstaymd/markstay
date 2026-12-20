@@ -120,18 +120,23 @@ on append/prose edits (≈7%), and it gets *noisier* on the more capable model (
 Haiku, 42% on Sonnet). A raw count cannot tell a benign reflow, two bullets merged into
 one, a row reworded, from a real deletion, and fluent models reflow more. It also cannot
 see a 1-for-1 row swap. So it is a targeted backstop for churn-heavy trackers, not a
-general guard, and true per-row identity still needs the structural fix below.
+general guard, and per-row identity needs a stay on the row itself, below.
 
-The practical fix for bullets is structural: make each durable item its own block.
+For bullets, one practical fix is structural: make each durable item its own block.
 
 ```text
 LOOSE list, drop one item:  DROPPED_ID  (blocking, caught)
 TIGHT list, drop one item:  HASH_DRIFT  (non-blocking, silent)
 ```
 
-Tables do not have the same escape hatch under the current spec. A Markdown table row
-is not its own block, so per-row identity needs either restructuring into per-row
-blocks or a future intra-block addressing extension.
+A tight item or a table row can instead carry its own stay, with no restructuring.
+[Version 1.3](spec.md#55-child-block-identity-list-items-v13) gives a direct list item
+an id and [version 1.6](spec.md#56-child-block-identity-table-rows-v16) does the same for
+a table body row. Since version 1.9 every linter blocks when such an id leaves the
+document (`DROPPED_CHILD_ID`). Only the Python package writes these stays, with
+`markstay stamp FILE --commonmark --child-blocks -w` from the `markstay[commonmark]`
+install ([Get started](get-started.md)). The run above scored block stays only, so its
+numbers say nothing about how child stays hold up under a rewrite.
 
 ## Conclusions
 
@@ -141,8 +146,9 @@ blocks or a future intra-block addressing extension.
   seeding can make it a real content-loss guard. Sparse headings-only seeding makes it
   a low-noise section identity layer and a nag-prone backstop.
 - **Seed for the durable unit you care about.** If the unit is a paragraph or loose
-  list item, give that block a stay. If the unit is a table row, markstay does not
-  protect it yet.
+  list item, give that block a stay. If it is a tight list item or a table row, give
+  the item or row its own child stay: a stay on the whole list or table reports only
+  non-blocking drift, and cannot say which entry went.
 
 ## Limitations
 

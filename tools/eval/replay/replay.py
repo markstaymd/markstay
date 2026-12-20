@@ -61,7 +61,7 @@ MAX_PAIRS = 200  # per document per k; above this, pairs are subsampled evenly
 MIN_REVS = 2  # stamped revisions a document needs to yield a pair
 # A revision is stamped when at least this share of its content blocks carries a
 # block id (blocks, not ids: two ids on one block cover one block). Without it a document that only *quotes* a marker in inline code (which
-# SPEC.md §3.3 still reads as a marker) counts as stamped: PLAN_FENCE_RULE.md
+# SPEC.md §3.3 still reads as a marker) counts as stamped: one planning document
 # carries one id, `x`, across 72 blocks. Stamped revisions here sit at 85-100%,
 # quoting ones under 5%, so the cut is not delicate.
 MIN_COVERAGE = 0.5
@@ -93,6 +93,10 @@ EXCLUDE_PREFIXES = (
 )
 EXCLUDE_PARTS = ("/fixtures/",)
 EXCLUDE_NAMES = ("results", "RESULTS")
+
+# The umbrella's working docs are private and the reports here are published, so a
+# report gives such a document's counts under a number instead of its file name.
+WORKING_DOC = re.compile(r"(?:^|/)(?:TRACKING|PLAN|HANDOVER)_[^/]*\.md\Z")
 
 
 # --- scope -----------------------------------------------------------------------
@@ -178,6 +182,31 @@ def excluded(path: str) -> bool:
         or any(p in "/" + path for p in EXCLUDE_PARTS)
         or name.startswith(EXCLUDE_NAMES)
     )
+
+
+def redactions(names) -> dict[str, str]:
+    """Working doc path -> the name a report gives it, one number each so two
+    documents never merge into one row. Empty for another repository (`--root`),
+    whose reports go to its own `--out` and are not published from here."""
+    if ROOT != UMBRELLA:
+        return {}
+    private = sorted({n for n in names if WORKING_DOC.search(n)})
+    return {n: f"private working doc {i}" for i, n in enumerate(private, 1)}
+
+
+def redact(value, names: dict[str, str]):
+    """`value` with every name in `names` replaced: a document name, a dict key, or
+    the document half of a `[repair:]doc#id@old..new` sample key."""
+    if isinstance(value, dict):
+        return {redact(k, names): redact(v, names) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact(v, names) for v in value]
+    if not isinstance(value, str):
+        return value
+    doc, sep, rest = value.partition("#")
+    prefix = "repair:" if doc.startswith("repair:") else ""
+    doc = doc[len(prefix):]
+    return prefix + names.get(doc, doc) + sep + rest
 
 
 def history(path: str, rev: str) -> list[tuple[str, str]]:
@@ -1319,7 +1348,8 @@ def run(rev: str, ks: tuple[int, ...], jobs: int, dump: str | None = None) -> No
     res["sanity"]["relocations"] = [x["key"] for x in relocations]
     res["sanity"]["relocations_judged"] = dict(
         Counter(judgments.get(x["key"], {}).get("same", "unjudged") for x in relocations))
-    write_reports(res, sample, rsample, relocations, judgments)
+    names = redactions([d.name for d in docs] + [s["doc"] for s in skipped])
+    write_reports(redact(res, names), sample, rsample, relocations, judgments)
     if dump:
         Path(dump).write_text(json.dumps(dumped, indent=1) + "\n")
     print("verdict: " + ", ".join(f"{t} {res['verdict'][t]['call']}" for t in TRUTHS), file=sys.stderr)

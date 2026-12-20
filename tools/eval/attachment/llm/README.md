@@ -100,7 +100,8 @@ do not move with the spec; `demo.py` alone reads the live `../resolver.py`),
 ```bash
 python test_llm_attach.py                                  # offline, no key
 
-source ~/.credentials/unlock.sh                            # ANTHROPIC/OPENAI keys
+# a live run needs a key in the environment: MARKSTAY_EVAL_API_KEY for the
+# Anthropic models, OPENAI_API_KEY for gpt4o, MOONSHOT_API_KEY for kimi
 python run_llm_attach_eval.py --models sonnet --smoke      # one cheap cell
 python run_llm_attach_eval.py --models sonnet,gpt4o,opus --docs doc1,doc2 --adversarial
 ```
