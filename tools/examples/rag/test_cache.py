@@ -3,7 +3,7 @@
 For a fixed (stamped doc, edit) pair, the reuse / reembed / evict id sets must
 equal the expected sets, asserted **by id, not by count** (plan Acceptance
 gates). The same scenarios are pushed through LangChain's real ``index()`` to
-prove the framework re-embeds exactly the ids ``cache.decide`` names , the
+prove the framework re-embeds exactly the blocks ``cache.decide`` names , the
 movement case re-embedding **zero** is the signature property.
 
 Edited fixtures are derived deterministically from one stamped base via
@@ -191,20 +191,23 @@ class CountingEmbeddings(Embeddings):
         return self._vec(text)
 
 
-def _measure_reembeds(old_md: str, new_md: str) -> int:
+def _reembedded_ids(old_md: str, new_md: str) -> list[str]:
+    """The stay id of every block index() embeds on re-ingest, repeats included."""
+    new_chunks = chunk(new_md, "doc.md")
+    id_by_text = {c.text: c.id for c in new_chunks}
+    assert len(id_by_text) == len(new_chunks), "a scenario needs distinct block texts"
     emb = CountingEmbeddings()
     rm, vs = fresh_store(emb, namespace="contract")
     ingest(to_documents(chunk(old_md, "doc.md")), rm, vs)  # cold
     emb.embedded.clear()
-    ingest(to_documents(chunk(new_md, "doc.md")), rm, vs)  # re-ingest
-    return len(emb.embedded)
+    ingest(to_documents(new_chunks), rm, vs)  # re-ingest
+    return [id_by_text[t] for t in emb.embedded]
 
 
 @pytest.mark.parametrize("name", list(SCENARIOS))
 def test_langchain_reembeds_match_decision(name):
     new_md, reembed, _, _ = SCENARIOS[name]
-    measured = _measure_reembeds(BASE, new_md)
-    assert measured == len(reembed), f"{name}: index() embedded {measured}, expected {len(reembed)}"
+    assert sorted(_reembedded_ids(BASE, new_md)) == sorted(reembed), name
 
 
 def test_two_documents_sharing_a_stay_id_stay_distinct():

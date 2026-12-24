@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Self-tests for the attachment-survival eval.
 
-Dependency-free, no network. Run:  python test_attach.py
+No network; needs markdown-it-py for the CommonMark checks. Run:  python test_attach.py
 Asserts invariants of the resolution model, not brittle exact counts, except
 where an exact count is the point (e.g. a deleted block must detach).
 """

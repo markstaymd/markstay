@@ -180,5 +180,6 @@ asserted.
 
 **Scope.** One model, one family, 12 calls. It is evidence that the ladder holds
 under real rewrites, not a substitute for the deterministic matrix
-(`../item_eval.py`, 324 resolutions) that certifies the false-attach bar. Claude
+(`../item_eval.py`, 324 resolutions) that certifies the false-attach bar. That script,
+the three list fixtures and `results_item.{json,md}` are not in the public copy. Claude
 models were not run: no local API credential exists, by design.

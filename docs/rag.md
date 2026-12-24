@@ -130,7 +130,7 @@ markstay RAG cache demo , framing (B), real LLM edits replayed from demo_fixture
           block-content-hash -> 2 records (the duplicate COLLAPSED, one block lost from the store)
           markstay           -> 3 records (both kept, distinct ids)   << markstay-only correctness win
    (iii) stable id across a real content change (caching.md, copyedit):
-          id EBbxHXpf unchanged; §8 hash 703d21f69911 -> 85ca18679dab
+          id GGLcjD5y unchanged; §8 hash 88669a8b6809 -> d912f568aff6
           the id is a durable handle; a content hash is not an identity (it changed)  << markstay-only
 
 3. STRAWMAN CONTEXT , vs RecursiveCharacterTextSplitter, same edit (restructure);
@@ -150,7 +150,7 @@ HEADLINE: at parity embedding cost with the strongest honest baseline, markstay 
 **The distribution table (section 1).** Each row re-embeds the same real edit under
 markstay-as-chunk and under the honest block-content-hash baseline, measured by counting
 the embedding calls LangChain's `index()` actually makes. The two columns are equal on
-every row: a copyedit touches one or two blocks, a restructure touches most of them, and
+every row: a copyedit touches at most two blocks, a restructure touches most of them, and
 markstay tracks the content-hash baseline exactly. That is the point of leading with it.
 markstay is not selling fewer embeddings.
 
@@ -210,12 +210,12 @@ python demo.py                    # replay the captured Sonnet edits ($0, no key
 python -m pytest                  # the cache-decision vectors + the demo's claims
 ```
 
-`demo.py` replays the same captured Sonnet rewrites the
-[attachment study](evaluation.md) froze into a fixture, so the contrast is a genuine
-model's output while staying deterministic. The test suite pins the cache decisions by
-*id set* (not just a count) across edit, move, insert, delete, split, and merge, re-runs
-them through a real `index()`, and asserts the demo's headline, so none of it can
-silently regress.
+`demo.py` replays Sonnet rewrites captured for this example with the [attachment
+study](evaluation.md)'s machinery, so the contrast is a genuine model's output and every
+run prints the same thing. The test suite pins the cache decisions by *id set* (not just
+a count) across edit, move, insert, delete, split, and merge, re-runs them through a
+real `index()`, and asserts the demo's headline claims, the splitter counts in section
+3, and that the output does not change between runs.
 
 ## Where this fits
 

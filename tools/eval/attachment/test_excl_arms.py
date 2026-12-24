@@ -1,6 +1,7 @@
 """Tests for the exclusivity arms and the identity-boundary operators.
 
 Runs under pytest or bare:  python test_excl_arms.py
+Needs markdown-it-py, for the CommonMark parity.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ import itertools
 import json
 import sys
 import time
+import unittest
 from dataclasses import fields
 from pathlib import Path
 
@@ -140,22 +142,43 @@ def test_flags_off_is_the_frozen_ladder_when_partly_marked():
 # --- the freeze ---------------------------------------------------------------
 
 
-FROZEN_SOURCES = ("excl_arms.py", "heading_arms.py", "twin_corpus.py",
-                  "measure_context.py", "clamp_on_sections.py", "llm/llm_attach.py",
+FROZEN_SOURCES = ("excl_arms.py", "heading_arms.py", "llm/llm_attach.py",
                   "llm/run_llm_attach_eval.py", "../replay/arms.py")
 
+# Not in the public copy of this directory, and named here because the tests below
+# read them: three more harnesses on the frozen ladder, and one's dated record.
+UNPUBLISHED_HARNESSES = ("twin_corpus.py", "measure_context.py", "clamp_on_sections.py")
+UNPUBLISHED = UNPUBLISHED_HARNESSES + ("results_context.json",)
 
-def test_frozen_harnesses_import_the_frozen_ladder():
-    """An import away from the live reference is how a dated record starts
-    describing a resolver it never measured. `audit_cross_section.py` carries its
-    own ladder and `eval/dogfood` and `eval/openknowledge/score.py` read only the
-    linter, so none of those has an import to check."""
-    for name in FROZEN_SOURCES:
+
+def _need_unpublished():
+    """Skip where none of them is present, which is the public copy. Where only some
+    are, one was renamed or lost, and that fails instead of skipping."""
+    missing = [name for name in UNPUBLISHED if not (HERE / name).exists()]
+    if len(missing) == len(UNPUBLISHED):
+        raise unittest.SkipTest("not in the public copy: " + ", ".join(UNPUBLISHED))
+    assert not missing, missing
+
+
+def _assert_reads_the_frozen_ladder(names):
+    for name in names:
         src = (HERE / name).read_text()
         assert "import ladder_v110" in src or "from ladder_v110 import" in src, name
         assert "import resolver" not in src, name
         assert "from mutation_check import resolve_variant" not in src, name
+
+
+def test_frozen_harnesses_import_the_frozen_ladder():
+    """An import away from the live reference is how a dated record starts
+    describing a resolver it never measured. A harness that carries its own ladder,
+    or reads only the linter as `eval/dogfood` does, has no import to check."""
+    _assert_reads_the_frozen_ladder(FROZEN_SOURCES)
     assert R.__name__ == "ladder_v110"
+
+
+def test_unpublished_frozen_harnesses_import_the_frozen_ladder():
+    _need_unpublished()
+    _assert_reads_the_frozen_ladder(UNPUBLISHED_HARNESSES)
 
 
 def test_heading_arms_do_not_reach_the_live_ladder_through_the_harness():
@@ -182,9 +205,9 @@ def test_heading_arms_do_not_reach_the_live_ladder_through_the_harness():
 
 
 def test_frozen_variant_defaults_are_the_frozen_ladder():
-    """`twin_corpus`, `measure_context` and `clamp_on_sections` read the ladder
-    through `resolve_variant`. `mutation_check`'s differential moves to the live
-    resolver with the spec, so this is what holds the frozen pair together."""
+    """The three `UNPUBLISHED_HARNESSES` read the ladder through `resolve_variant`.
+    `mutation_check`'s differential moves to the live resolver with the spec, so this
+    is what holds the frozen pair together."""
     for base in (DOC1, DOC2, ADV, XSEC):
         before, pbs = PB.annotate(base)
         anchors = R.build_anchors(before)
@@ -271,6 +294,7 @@ def test_the_frozen_ladder_reaches_neither_live_ladder():
 def test_measure_context_regenerates_its_committed_results(tmp_path=None):
     """`results_context.json` is a dated record on the frozen variant. Written to a
     scratch path, never over the committed file."""
+    _need_unpublished()
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as d:
@@ -784,14 +808,18 @@ def test_binomial_interval_matches_heading_arms_and_survives_large_n():
 
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    failed = 0
+    failed = skipped = 0
     for t in tests:
         try:
             t()
+        except unittest.SkipTest as exc:
+            skipped += 1
+            print(f"  SKIP: {t.__name__}: {exc}")
         except AssertionError as exc:
             failed += 1
             print(f"  FAIL: {t.__name__}: {exc}")
-    print(f"{len(tests) - failed}/{len(tests)} tests passed")
+    print(f"{len(tests) - failed - skipped}/{len(tests)} tests passed"
+          + (f", {skipped} skipped" if skipped else ""))
     return 1 if failed else 0
 
 

@@ -67,6 +67,10 @@ most real documents, emitting no children rather than guessing a boundary, so an
 item run under it would score almost nothing. Results land in
 `results_item.{json,md}`.
 
+The list fixtures and `results_item.{json,md}` are not in the public copy of this
+directory, so the item commands here have no input there, and `test_llm_attach.py`
+skips its item checks and says so.
+
 Rebuild the derived report from the checked-in paid-model output without an API
 key or provider call:
 

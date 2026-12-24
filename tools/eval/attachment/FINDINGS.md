@@ -28,10 +28,11 @@ AI-regeneration failure mode), forcing recovery onto hash + quote alone. Harness
 `run_attach_eval.py`; raw results `results.{json,md}`; 118 self-test checks in
 `test_attach.py` (covering CommonMark-tree attachment, SPEC.md §5.2, and the
 experimental heading-path arms). Four harnesses named below are not in the public copy
-of this directory: `measure_context.py` with `results_context.md`,
+of this directory: `measure_context.py` with `results_context.{json,md}`,
 `audit_cross_section.py` with `results_crosssection{,_churn50}.{json,md}`,
-`twin_corpus.py` and `item_eval.py`.
-<!-- stay:OHADOYsn hash=sha256:0910b3ed2f0a -->
+`twin_corpus.py` and `item_eval.py`. Nor are the harnesses and raw results behind
+findings 10 and 11.
+<!-- stay:OHADOYsn hash=sha256:e411dd514061 -->
 
 Two fixture sets: the marker-survival prose docs (lexically distinct blocks) and
 an adversarial fixture (`fixtures/near_dups.md`) of near-duplicate blocks that
@@ -617,10 +618,10 @@ marker may bind to one block. Two anchors from one block record one hash twice, 
 commits to neither, tier 3 makes them contenders, and one copy of the text cannot hold two
 identical quotes. The ladder gives `hash` for both, the chosen form `detached: contested`
 for both. The anchor format cannot tell these two anchors from two twins, so this has no
-one-line exemption. It is rare: across the 674 stamped blocks of `CLAUDE.md`,
-`NEIGHBOURS.md`, `ROADMAP.md`, `SPEC.md` and `SPEC_DECISIONS.md` before this run, one block
-carries two stays, and it is a quoted example in `SPEC.md`.
-<!-- stay:8h42zVfB hash=sha256:af88df79cfda -->
+one-line exemption. It is rare: across the 674 stamped blocks of `SPEC.md`
+and four other project documents before this run, one block carries two stays, and it is a
+quoted example in `SPEC.md`.
+<!-- stay:8h42zVfB hash=sha256:1d54be0d6b85 -->
 
 Both shapes fail closed, to a detach, which §10 calls a correct outcome, and both stay as
 the rule has them. Fixing either means a new exemption on a post-hoc rule. `test_excl_arms.py`

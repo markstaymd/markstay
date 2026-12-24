@@ -21,6 +21,10 @@ import perturb as PB  # noqa: E402
 
 DOC1 = (_EVAL / "docs" / "doc1.md").read_text()
 
+# The item-granularity inputs, which the public copy of this directory does not carry.
+ITEM_INPUTS = (_EVAL / "attachment" / "fixtures" / "list_tracker.md",
+               Path(__file__).parent / "results_item.json")
+
 PASS = 0
 FAIL = 0
 
@@ -32,6 +36,11 @@ def check(name, cond):
     else:
         FAIL += 1
         print(f"  FAIL: {name}")
+
+
+def finish():
+    print(f"\n{PASS} passed, {FAIL} failed")
+    sys.exit(1 if FAIL else 0)
 
 
 def make_doc(blocks):
@@ -198,7 +207,13 @@ check(
 )
 
 
-# 11. Item granularity: the child pipeline, offline.
+# 11. Item granularity: the child pipeline, offline. Skipped only when every input is
+# absent, so losing one of them where the others exist is an error.
+if not any(p.exists() for p in ITEM_INPUTS):
+    print("  SKIP: item-granularity checks: not in the public copy: "
+          + ", ".join(p.name for p in ITEM_INPUTS))
+    finish()
+
 sys.path.insert(0, str(Path(__file__).parent))
 import run_llm_attach_eval as RUN  # noqa: E402
 
@@ -273,5 +288,4 @@ except AssertionError:
     check("item: merged bullets never score as a false attachment", True)
 
 
-print(f"\n{PASS} passed, {FAIL} failed")
-sys.exit(1 if FAIL else 0)
+finish()

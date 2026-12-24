@@ -200,12 +200,13 @@ def duplicate_case() -> dict:
 
 def stable_id_case(rewrites: list[dict]) -> dict | None:
     """Show a stay id that survives a real content change: same id before/after,
-    different §8 hash. The durable handle a content hash cannot be."""
+    different §8 hash. The durable handle a content hash cannot be. The example is
+    the first changed block in document order, so every run reports the same one."""
     for rw in rewrites:
         before, after = rw["before"], restamp(rw["after"]).text
         hb, ha = _block_hash_by_id(before), _block_hash_by_id(after)
-        for cid in hb.keys() & ha.keys():
-            if hb[cid] != ha[cid]:
+        for cid in hb:  # a dict in document order; a set of ids has no fixed order
+            if cid in ha and hb[cid] != ha[cid]:
                 return {"doc": rw["doc"], "task": rw["task"], "id": cid,
                         "hash_before": hb[cid], "hash_after": ha[cid]}
     return None

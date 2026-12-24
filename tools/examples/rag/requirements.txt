@@ -1,14 +1,14 @@
 # The markstay read + stamp core (the chunker's only non-stdlib dependency
 # besides LangChain). 0.2 is the floor that carries the read side (lint_document,
 # body_hash, parse_document) and the stamp/restamp the demo replays; the suite is
-# verified green on every published release from 0.2.0 through 0.12.0, so the
+# verified green on every published release from 0.2.0 through 0.16.2, so the
 # ceiling tracks the family's wide-range convention rather than a tested boundary.
 markstay>=0.2,<1.0
 # LangChain pinned to the versions the cache contract was verified against. Both
-# need Python 3.11 or newer. The drift-sentinel test
-# (test_cache.py::test_langchain_reembeds_match_decision) catches a behavioural
-# break if you bump langchain-core. No test covers langchain-text-splitters, which
-# the demo's section 3 uses: compare that output when you bump it.
+# need Python 3.11 or newer. Two tests catch a behavioural break when you bump one:
+# test_cache.py::test_langchain_reembeds_match_decision for langchain-core, and
+# test_demo.py::test_recursive_splitter_rows for langchain-text-splitters, which
+# only the demo's section 3 uses.
 langchain-core==1.9.5
 langchain-text-splitters==1.2.0
 pytest>=8

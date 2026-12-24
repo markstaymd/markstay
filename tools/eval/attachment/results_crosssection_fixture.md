@@ -15,7 +15,7 @@ Recorded **before** any heading-path arm is written, so a later arm is compared 
 | blocks whose only rivals are **same-section** (negative control) | 7 (98 resolutions) |
 | blocks with no rival at all | 10 |
 
-The relevant count is the cross-section one: a clean run can only certify the project's ~1% false-attach bar at roughly 300 or more (`results_item.md`), and the total is not a substitute for it.
+The relevant count is the cross-section one: a clean run can only certify the project's ~1% false-attach bar at roughly 300 or more (README.md, Headline), and the total is not a substitute for it.
 
 
 ## Per operator (markers stripped)

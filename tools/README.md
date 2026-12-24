@@ -62,7 +62,8 @@ in the loop. Findings: `eval/attachment/FINDINGS.md`; raw data:
 
 ```bash
 cd eval/attachment
-python3 test_attach.py                      # 32/32 self-tests
+pip install markdown-it-py                  # test_attach.py needs it for the CommonMark checks
+python3 test_attach.py                      # 118/118 checks
 python3 run_attach_eval.py                  # regenerates results.{json,md}
 ```
 

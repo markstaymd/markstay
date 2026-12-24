@@ -6,8 +6,15 @@ when it cannot? This is the test of the resolution model (`id` / `hash` / `quote
 from `../../SPEC.md` §2.1, §9), distinct from the marker-survival eval
 (`../FINDINGS.md`), which only checked that the id *token* survives.
 
-No network, no API key, no install: every edit is a deterministic block operator
-with exact ground truth, so each id is scored right or wrong with no judge.
+No network, no API key: every edit is a deterministic block operator with exact
+ground truth, so each id is scored right or wrong with no judge. The block-granularity
+runners need nothing installed; the self-tests and `--granularity item` need
+`markdown-it-py`, for CommonMark segmentation.
+
+The public copy of this directory leaves out `item_eval.py`, `results_item.{json,md}`,
+`twin_corpus.py`, `measure_context.py` with `results_context.{json,md}`,
+`clamp_on_sections.py`, `audit_cross_section.py` and `../openknowledge/`. There
+`--granularity item` cannot run, and the self-tests that read one of them skip and say so.
 
 ## Run
 

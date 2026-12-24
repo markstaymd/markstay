@@ -12,7 +12,7 @@ models, OPENAI_API_KEY for gpt4o, MOONSHOT_API_KEY for kimi.
     python run_llm_attach_eval.py --models sonnet
     python run_llm_attach_eval.py --models sonnet,gpt4o --docs doc1,doc2 --adversarial
     python run_llm_attach_eval.py --models sonnet --smoke      # one cheap cell
-    python run_llm_attach_eval.py --replay results_item.json --out /tmp/results_item
+    python run_llm_attach_eval.py --replay results.json --out /tmp/replay
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ if str(_EVAL) not in sys.path:
     sys.path.insert(0, str(_EVAL))
 import perturb as PB  # noqa: E402
 import ladder_v110 as R  # noqa: E402
-import providers as P  # noqa: E402
 
 sys.path.insert(0, str(_EVAL.parent / "impl" / "py" / "src"))
 from markstay.stamp import stamp as stamp_doc  # noqa: E402
@@ -67,6 +66,8 @@ def annotate_items(base_md: str, doc: str) -> str:
 
 
 async def run_cell(sem, cell, threshold, margin, granularity="block"):
+    import providers as P  # needs httpx, which --replay and the self-tests do not
+
     base = load_doc(cell["doc"])
     if granularity == "item":
         before_md = annotate_items(base, cell["doc"])

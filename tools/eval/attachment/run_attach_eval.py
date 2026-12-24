@@ -327,7 +327,7 @@ def run_cross_section(out, threshold, margin, resolve_kw=None):
     L.append(
         "\nThe relevant count is the cross-section one: a clean run can only "
         "certify the project's ~1% false-attach bar at roughly 300 or more "
-        "(`results_item.md`), and the total is not a substitute for it.\n")
+        "(README.md, Headline), and the total is not a substitute for it.\n")
     op_table(L, rows, "Per operator (markers stripped)")
     L.append(
         f"\nControl: **{pct(rec)}% recovery, {pct(fr)}% false attachment** over "
@@ -403,7 +403,14 @@ def main():
     if args.granularity == "item":
         # Imported here so the published tools, which do not carry item_eval.py,
         # can still import this module (excl_arms and heading_arms do).
-        import item_eval
+        try:
+            import item_eval
+        except ModuleNotFoundError as exc:
+            if exc.name != "item_eval":
+                raise
+            raise SystemExit(
+                "missing item_eval.py: the experimental item-granularity matrix is "
+                "not part of this copy. Run this from the markstay umbrella.")
 
         payload = item_eval.write(out)
         summary = payload["summary"]
