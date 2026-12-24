@@ -171,7 +171,7 @@ re-run the models:
 pip install markstay                  # the published stamper (or: npm install -g markstay)
 python prepare_public_corpus.py       # rebuild corpus/ from the pinned upstream commits
 
-export ANTHROPIC_API_KEY=...          # only needed to re-run the models
+export MARKSTAY_EVAL_API_KEY=...     # only needed to re-run the models
 python run_dogfood.py --docs-dir corpus/fastapi   --sample 12 \
     --models sonnet,haiku --arms naive,instructed --preserve-file PRESERVE.md
 python run_dogfood.py --docs-dir corpus/rust-book --sample 12 \

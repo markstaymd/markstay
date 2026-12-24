@@ -7,7 +7,7 @@ months under a linter that requires ids to be kept, and uses the ids as ground
 truth. The [site comparison](https://markstay.org/evaluation/#ids-against-id-free-matching)
 reports what the data says.
 
-No network, no API key, no install: stdlib Python, the reference linter, and this
+No network, no API key, no install: stdlib Python, the reference linter, and
 the pinned private git history (see **Public copy** below).
 
 ## Public copy
@@ -16,8 +16,11 @@ The [site's comparison](https://markstay.org/evaluation/#ids-against-id-free-mat
 reports the findings. The public `tools/eval/replay/` copy contains this README,
 aggregate within-document `results.{json,md}`, `arms.py`, `replay.py`, `crossfile.py`,
 `relocation_recall.py`, `test_replay.py` and `test_crossfile.py`. It excludes the
-findings report, sanity files, relocation cases and judgments, and
-`test_relocation_recall.py`, whose census test requires those private artifacts.
+findings report (`FINDINGS.md`), the sanity files (`sanity.md`,
+`sanity_judgments.json`), the relocation census (`relocation_cases.json`,
+`relocation_judgments.json`), and `test_relocation_recall.py`, whose census test
+requires those private artifacts. The result tables name the documents they
+measured; most of those are not public either.
 
 The default replay, recall probe and history-dependent tests require the private
 pinned history. They cannot reproduce these measurements from the public repo.
@@ -25,7 +28,7 @@ To use the replay on another repository, supply `--root`, `--glob` and `--out`.
 When exploring with `--rev`, also supply `--out DIR` to keep the published reports:
 without it a completed run replaces `results.{json,md}` beside the script.
 The cross-file synthetic suite, `python3 test_crossfile.py`, needs no private history.
-The file inventory below describes the full research checkout, including files
+The rest of this README describes the full research checkout, including files
 intentionally absent from the public copy.
 
 ## Run

@@ -1,12 +1,12 @@
 {
   "model": "sonnet",
   "captured": "2026-06-24",
-  "corpus": "examples/rag/phase0/corpus",
+  "corpus": "examples/rag/corpus",
   "tasks": [
     "copyedit",
     "restructure"
   ],
-  "note": "Real LLM rewrites of the stamped corpus, markers preserved (SPEC.md §11) then frozen for $0 replay. Stored marker hashes are intentionally stale vs the rewritten prose; the demo restamps before re-ingest. Regenerate with an Anthropic key in MARKSTAY_EVAL_API_KEY: examples/rag/.venv/bin/python examples/rag/capture_fixture.py",
+  "note": "Real LLM rewrites of the stamped corpus, markers preserved (SPEC.md §11) then frozen for $0 replay. Stored marker hashes are intentionally stale vs the rewritten prose; the demo restamps before re-ingest. The script that captures them calls a paid model and is not in the public copy.",
   "rewrites": [
     {
       "doc": "caching.md",

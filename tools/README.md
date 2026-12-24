@@ -32,18 +32,23 @@ ids with a non-zero exit, so it can gate a git hook or an agent's post-edit step
 
 ```bash
 cd linter
-python3 test_lint.py                       # 20/20 self-tests
-python3 markstay_lint.py examples/annotated.md
+pip install markdown-it-py                  # test_lint.py needs it for the CommonMark tests
+python3 test_lint.py                       # 154/154 self-tests (119/154 without markdown-it-py)
+python3 markstay_lint.py examples/annotated.md        # clean, exits 0
 python3 markstay_lint.py --before examples/annotated.md examples/regenerated.md
 ```
+
+The last command exits 1 on purpose: `regenerated.md` is a bad rewrite that drops three
+ids and duplicates one, so the diff reports 4 errors.
 
 ## eval/ , marker-survival
 
 Measures whether a marker survives when an LLM rewrites the document, across 8
 syntaxes x 4 tasks x 5 models (3 vendor families), naive vs instructed. Findings: `eval/FINDINGS.md`;
 raw data: `eval/results.{json,md}`. Needs API keys to re-run (set
-`ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `MOONSHOT_API_KEY` for the families you
-want); the committed results reproduce the published numbers without re-running.
+`MARKSTAY_EVAL_API_KEY` for the Anthropic models, `OPENAI_API_KEY` for OpenAI,
+`MOONSHOT_API_KEY` for Kimi); the committed results reproduce the published numbers
+without re-running.
 
 ```bash
 cd eval
@@ -106,7 +111,7 @@ extra).
 
 ```bash
 cd adopt
-python3 test_adopt.py                       # 13/13 (helper + temp-repo hook tests)
+python3 test_adopt.py                       # 31/31 (helper + temp-repo hook tests)
 python3 markstay_preserve.py                # print the preservation instruction
 ./install.sh /path/to/your/repo             # vendor linter + install the hook
 ```

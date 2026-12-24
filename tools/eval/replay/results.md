@@ -7,7 +7,8 @@ revision; `ids+ladder` is that tier with the shipped ladder behind it for ids wh
 marker is gone, which is markstay as designed and the row the question turns on. Rates:
 misattached = (wrong + false attach) over every scored id; missed = missed over
 surviving ids. Intervals are 95% Clopper-Pearson and treat ids as independent, which
-they are not (see `FINDINGS.md`). Cross-file moves are scored apart from both.
+they are not: ids share pairs and pairs share edits, so the intervals are too narrow
+(see Disjoint windows below). Cross-file moves are scored apart from both.
 
 ## Corpus
 

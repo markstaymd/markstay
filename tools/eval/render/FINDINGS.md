@@ -215,11 +215,12 @@ content, the flush carrier begins immediately after the cell's opening delimiter
 `|<!-- stay:rid --> |`. In either form, the container's bytes come back byte-identical
 unless a formatter re-pads them.
 
-`carrier_hash.py` measures both populated rows and a marker-only row over the same
-round-trip tools. Its insertion helper preserves whatever closing-pipe padding the
-formatter supplied and asserts that flush insertion itself leaves the pre-format
-container hash unchanged. The aggregate hashes below therefore include the empty-cell
-carrier, not just the easier populated case:
+`carrier_hash.py`, a script the public copy of this directory does not include, measures
+both populated rows and a marker-only row over the same round-trip tools. Its insertion
+helper preserves whatever closing-pipe padding the formatter supplied and asserts that
+flush insertion itself leaves the pre-format container hash unchanged. The aggregate
+hashes below therefore include the empty-cell carrier, not just the easier populated
+case:
 
 | Formatter | Mechanism | unstamped | spaced carrier | flush carrier |
 |---|---|---|---|---|

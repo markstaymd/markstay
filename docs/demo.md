@@ -103,7 +103,7 @@ cd markstay/tools/eval/attachment/llm
 python demo.py                        # replay the captured rewrite ($0, no key)
 python test_demo.py                   # the offline self-tests
 
-export ANTHROPIC_API_KEY=...          # only needed to rewrite live
+export MARKSTAY_EVAL_API_KEY=...     # only needed to rewrite live
 python demo.py --live --model sonnet  # prove it is not cherry-picked
 ```
 

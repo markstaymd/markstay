@@ -73,10 +73,23 @@ the matching archive from <https://github.com/jgm/pandoc/releases> and put the b
 `$DIR/<version>/bin/pandoc`. A `pandoc` on `PATH` is used when it reports the wanted
 version. `run.py` refuses any other version, naming the one it needs, and writes nothing.
 
-`prettier` is expected on `PATH`, and `carrier_hash.py` uses the `pandoc` on `PATH`.
+`prettier` is expected on `PATH`.
 
 A tool that is not installable headless is dropped from v1 and logged in `FINDINGS.md`,
 not allowed to block the matrix.
+
+## Public copy
+
+The public `tools/eval/render/` copy has everything the matrix needs. It does not include
+`carrier_hash.py`, the script behind the container-hash table in `FINDINGS.md` § Which
+placement inside the cell. That script runs the round-trip tools of `run.py`, with the
+`pandoc` on `PATH`.
+
+Two fixtures name a file this copy lacks and do not say so, because they are input to the
+committed matrix and changing one needs a full run. `fixtures/rows.md` names
+`carrier_hash.py`. `fixtures/blocks.md` names `impl/py/tests/test_mdformat_safety.py`,
+which is `tests/test_mdformat_safety.py` in the
+[Python package's repository](https://github.com/markstaymd/markstay-py).
 
 ## Files
 

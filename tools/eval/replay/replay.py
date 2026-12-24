@@ -503,7 +503,8 @@ def repair(case: Case, T: Table) -> None:
     one-to-one within a pair.
 
     Defined after the pre-registered scoring was first read, which is why both
-    scorings are reported. `sanity.md` checks the repairs by hand."""
+    scorings are reported. `sanity.md` checks a sample of the repairs by hand; the
+    public copy of this directory does not include it."""
     owned = {t for t in case.truth.values() if isinstance(t, int)}
     free = [j for j in range(len(case.after.bodies)) if j not in owned]
     proposals: dict[int, list[tuple[float, str, str]]] = defaultdict(list)
@@ -926,7 +927,8 @@ def write_reports(
     w("marker is gone, which is markstay as designed and the row the question turns on. Rates:")
     w("misattached = (wrong + false attach) over every scored id; missed = missed over")
     w("surviving ids. Intervals are 95% Clopper-Pearson and treat ids as independent, which")
-    w("they are not (see `FINDINGS.md`). Cross-file moves are scored apart from both.")
+    w("they are not: ids share pairs and pairs share edits, so the intervals are too narrow")
+    w("(see Disjoint windows below). Cross-file moves are scored apart from both.")
     w("")
     w("## Corpus")
     w("")

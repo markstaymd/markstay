@@ -13,11 +13,14 @@ Replays `demo_fixture.json` (real LLM edits captured once) and asserts:
 * **same output on every run** , plain and ``--json`` output do not depend on
   Python's per-process hash seed;
 * **splitter rows** , section 3's chunk and re-embed counts, the only use of
-  ``langchain-text-splitters``.
+  ``langchain-text-splitters``;
+* **capture writes this fixture** , the capture script, fed the frozen rewrites
+  in place of a model, writes the same fields (skipped where it is not shipped).
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
@@ -32,7 +35,8 @@ from chunker import chunk
 # not-collision-resistant warning is irrelevant to a cache-identity test.
 pytestmark = pytest.mark.filterwarnings("ignore:.*SHA-1.*")
 
-FIXTURE = os.path.join(os.path.dirname(__file__), "demo_fixture.json")
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURE = os.path.join(HERE, "demo_fixture.json")
 
 
 @pytest.fixture(scope="module")
@@ -126,3 +130,25 @@ def test_recursive_splitter_rows(fx):
         {"chunk_size": 200, "reembed": 21, "chunks": 25},
         {"chunk_size": 120, "reembed": 35, "chunks": 39},
     ]
+
+
+@pytest.mark.skipif(not os.path.exists(os.path.join(HERE, "capture_fixture.py")),
+                    reason="capture_fixture.py is not in the public copy")
+def test_capture_script_writes_this_fixture(fx, monkeypatch, tmp_path):
+    """Everything but the capture date, so its text and the fixture's cannot drift."""
+    monkeypatch.syspath_prepend(HERE)  # the import edits sys.path; this undoes it
+    import capture_fixture as cap
+
+    replies = {cap.LA.build_prompt(rw["task"], rw["before"]): rw["after"]
+               for rw in fx["rewrites"]}
+
+    async def frozen_reply(model, prompt):
+        return replies[prompt]
+
+    out = tmp_path / "fixture.json"
+    monkeypatch.setattr(cap.PROV, "complete", frozen_reply)
+    monkeypatch.setattr(cap, "FIXTURE", str(out))
+    monkeypatch.setattr(sys, "argv", ["capture_fixture.py", "--model", fx["model"]])
+    assert asyncio.run(cap.main()) == 0
+    wrote = json.loads(out.read_text(encoding="utf-8"))
+    assert {**wrote, "captured": fx["captured"]} == fx
