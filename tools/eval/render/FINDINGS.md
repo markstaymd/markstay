@@ -20,28 +20,70 @@ GFM-preserving paths. Pandoc's native non-GFM writer is the explicit exception b
 
 ## The one round-trip degradation: pandoc's native `markdown` writer
 
-The plan predicted pandoc would be the scary cell, and it is the only degrading one,
-but the reality is narrower than "pandoc mangles":
+This writer behaves differently before and after pandoc 3.2, so the matrix pins two
+releases: **3.1.3** (`pandoc` in `versions.json`, the version Ubuntu 24.04 packages)
+and **3.15** (`pandoc-new`, released 2026-12-17).
 
-- `pandoc -f gfm -t gfm` **preserves** the marker cleanly in every placement.
-- `pandoc -f markdown -t markdown` (the native pandoc-Markdown writer) moves a
-  **marker-only chunk** into a fenced raw-HTML block. Under §3.3 the marker-shaped text
-  inside that fence is content, not a marker, so those stays are `DROPPED`.
-- The same writer rewrites a **trailing inline** marker, one riding the last line of a
-  paragraph or list item, into an inline raw-HTML code span:
-  `` `<!-- stay:p2 -->`{=html} ``. Inline code is outside §3.3's mask, so the id still
-  parses, but the marker is no longer a clean comment and is `MANGLED`.
+Pandoc is the only formatter here that degrades a marker, and the reality is narrower
+than "pandoc mangles":
 
-The generated worst-across-fixtures verdict is `DROPPED`, the stronger failure.
-Practical remediation (no spec change): use pandoc's `gfm` writer. Moving markers to
-their own line does not help with the native writer because that is the placement it
-turns into fenced content. This is an adopter warning, not a defect to chase upstream
-(out of scope per the plan).
+- `pandoc -f gfm -t gfm` **preserves** the marker cleanly in every placement, at both
+  releases.
+- `pandoc -f markdown -t markdown` (the native pandoc-Markdown writer) handles a
+  **marker-only chunk**, a marker with a blank line before it, in two ways. At 3.1.3 it
+  moves the marker into a fenced raw-HTML block. Under §3.3 the marker-shaped text
+  inside that fence is content, not a marker, so those stays are `DROPPED`. At 3.15 it
+  writes the same plain comment back, so they survive.
+- The same writer rewrites a **trailing inline** marker into an inline raw-HTML code
+  span at both releases: `` `<!-- stay:p2 -->`{=html} ``. That covers a marker on the
+  last line of a paragraph or list item, and one on the next line with no blank line
+  between, which pandoc joins to the paragraph, list or quote above it. §3.5 keeps that
+  raw-inline form a marker, so the id still parses, but it is no longer a clean comment
+  and is `MANGLED`.
+
+| Fixture | 3.1.3 | 3.15 |
+|---|---|---|
+| `blocks`, `hash` (marker-only chunks) | `DROPPED` | `SURVIVES` |
+| `blocks_trailing` (no blank line before the marker) | `DROPPED` | `MANGLED` |
+| `rows` (in-cell row markers) | `DROPPED` | `ROW_ESCAPED` |
+
+In `blocks_trailing` the two kinds of loss separate by block. The markers after a
+heading, a fence and a table (`h2`, `c2`, `t2`) are blocks of their own to pandoc, so
+3.1.3 drops them and 3.15 keeps them. The ones after a paragraph, a list and a quote
+(`p2`, `l2`, `q2`) become code spans at both.
+
+**`blocks_trailing` is the placement `markstay stamp` writes**, in both segmenter modes:
+the marker goes on the line directly under its block, with no blank line between. So a
+freshly stamped document sent through the native writer has its paragraph, list and
+quote markers mangled at every release measured, 3.2 and later included. The fix is the
+`gfm` writer. From 3.2, a blank line added before each marker also works; before 3.2
+that turns the code span into a lost marker.
+
+**The boundary is 3.2 (2024-05-11).** Measured on 2026-12-24 with the Linux release
+binaries: every release from 3.0 to 3.15, and 2.9.2.1, 2.17.1.1 and 2.19.2 from the 2.x
+series, 55 in all. The 25 before 3.2 each give the 3.1.3 column above, and the 30 from
+3.2 each give the 3.15 column. The `gfm` writer is clean at all 55. `DROPPED` hides the
+weaker failures under it, so the 25 were also checked marker by marker: `p2`, `l2` and
+`q2` become code spans and all nine row markers leave their rows at every one. The 3.2
+release notes name the change: "Don't use `raw_attribute` syntax for raw blocks, unless
+there is no other option". `run.py --check-pandoc 3.1.13 3.2` reprints the last release
+before the change and the first with it (`README.md` § Setup has the binaries).
+
+"No other option" still exists: with raw HTML turned off in the output format
+(`-t markdown-raw_html`), 3.2 and 3.15 write the fenced block too, and the marker is
+lost as it is at 3.1.3.
+
+The worst-across-fixtures verdict is `DROPPED` at 3.1.3 and `ROW_ESCAPED` at 3.15.
+Practical remediation (no spec change): use pandoc's `gfm` writer, which is clean at
+every release measured. From 3.2, keeping each block marker on its own line with a
+blank line before it also works with the native writer. Before 3.2 that placement is
+the one it turns into fenced content. This is an adopter warning, not a defect to chase
+upstream.
 
 The 2026-09-01 regeneration corrected the earlier code-blind oracle: it now enumerates
 markers through the document parser, so frontmatter and fenced code cannot vouch for
 survival. Two consecutive `run.py` executions produced identical generated files. The
-headline now reads `DROPPED`; the detailed `MANGLED` mechanism for inline placements
+3.1.3 headline reads `DROPPED`; the detailed `MANGLED` mechanism for inline placements
 still explains those individual markers but no longer masks the lost block stays.
 
 ## Render-emit: invisible by default, with two real traps
@@ -92,37 +134,40 @@ nothing collapses the empty-looking cell or drops the row. Pandoc's native write
 the separate cleanliness failure below. What the formatters do change is **cell
 padding**, which is a §8 hash drift on the container and nothing more.
 
-**The one failing writer is pandoc's native `markdown` writer, and it fails on both
-identity levels.** It moves each table's marker-only container stay into a fenced
-raw-HTML block, where §3.3 makes it content, so `tbls`, `tblf`, and `tblc` are dropped. It also
-mangles every row comment into a `` `<!-- ... -->`{=html} `` code span and re-tables
-the document into pandoc's non-pipe simple-table style. Under §5.6 that output has no
-accepted row candidates, so all nine row markers leave addressable rows. The six
-populated rows additionally wrap the marker onto a **continuation line of its own**;
-the three marker-only rows do not wrap, but non-pipe placement still addresses no child:
+**The one failing writer is pandoc's native `markdown` writer. It loses the row stays at
+both releases, and at 3.1.3 the container stays too.** At 3.1.3 it moves each table's
+marker-only container stay into a fenced raw-HTML block, where §3.3 makes it content, so
+`tbls`, `tblf`, and `tblc` are dropped. At 3.15 those three survive as plain comments.
+At both releases it mangles every row comment into a `` `<!-- ... -->`{=html} `` code
+span and re-tables the document into pandoc's non-pipe simple-table style. Under §5.6
+that output has no accepted row candidates, so all nine row markers leave addressable
+rows. In the first two tables the populated cells also wrap, which puts `rs1`, `rs2`,
+`rf1` and `rf2` on a **continuation line** without the row's other cells. The compact
+table's `rc1` and `rc2` and the three marker-only cells do not wrap, but non-pipe
+placement still addresses no child:
 
 ```
   apples   3        picked early
                     `<!-- stay:rs1 subhash=sha256:1a2b -->`{=html}
 ```
 
-The fixture's generated verdict is `DROPPED` because loss of either container stay is
-stronger than the row-specific failures. Looking below that precedence, the complete
-§5.6 scan shows all nine row markers leaving accepted rows and their original selected
-containers, and the cleanliness check shows all nine mangled into inline code spans.
-Their marker bytes remain exact, so the separate exact-marker check reports them
-unchanged. This deeper account is a direct diagnostic replay because the generated
-verdict correctly short-circuits at the stronger dropped-container failure. The
-populated-cell wrapping explains the emitted shape, not the verdict. The remediation
+The fixture's generated verdict at 3.15 is `ROW_ESCAPED`: the complete §5.6 scan shows
+all nine row markers leaving accepted rows and their original selected containers, and
+the cleanliness check shows all nine mangled into inline code spans. Their marker bytes
+remain exact, so the separate exact-marker check reports them unchanged. At 3.1.3 the
+same nine failures are present, but the generated verdict short-circuits at `DROPPED`,
+because loss of a container stay is stronger than the row-specific failures. The
+wrapping explains the emitted shape, not the verdict. The remediation
 is the one already on this page: use the `gfm` writer.
 
-**The shipped linter already reports a row marker rather than misreading it**, which
-matters because row identity is not in any released version. Over this fixture with
-`child_blocks=True` the reference emits `CHILD_UNADDRESSED` for all nine row markers
-("addresses no list item; this segmenter emitted no child blocks for this block"), at
-`warn` level, and in every mode it leaves the table's own `hash` bound to the table.
-So a row-stamped document read by v1.3 tooling degrades into a report, not into a
-wrong answer, which is what §5.5's `subhash` reservation was written to buy.
+**A linter from before §5.6 reports a row marker rather than misreading it.** Over this
+fixture with `child_blocks=True` the v1.3 reference emitted `CHILD_UNADDRESSED` for all
+nine row markers ("addresses no list item; this segmenter emitted no child blocks for
+this block"), at `warn` level, and in every mode it left the table's own `hash` bound to
+the table. So a row-stamped document read by v1.3 tooling degrades into a report, not
+into a wrong answer, which is what §5.5's `subhash` reservation was written to buy. The
+current reference addresses all nine rows, and reports `HASH_DRIFT` on each because the
+fixture's `subhash` values are placeholders.
 
 ### Which placement inside the cell, measured 2026-08-29
 
@@ -137,24 +182,27 @@ fixture difference beyond the carrier placement, and they do not change wrapping
 **On survival the two are indistinguishable, including where the carrier fails.** All
 four passing round-trip tools keep all six paired markers on their rows and with their table
 marker. Pandoc's native `markdown` writer drops both table markers into fenced content
-and loses the row line for `rs1`, `rs2`, `rf1` and `rf2` alike: it re-tables into the
-multi-line simple-table style and wraps the last cell, taking the marker onto a
-continuation line carrying none of the row's other cells. Its blank lines also
-separate all six paired row markers from their original container. Every effect is independent
-of spaced versus flush placement. The `gfm`-writer remediation is unchanged.
+at 3.1.3, keeps both at 3.15, and at either release loses the row line for `rs1`,
+`rs2`, `rf1` and `rf2` alike: it re-tables into the multi-line simple-table style and
+wraps the last cell, taking the marker onto a continuation line carrying none of the
+row's other cells. Its blank lines also separate all six paired row markers from their
+original container. Every effect is independent of spaced versus flush placement. The `gfm`-writer remediation is unchanged.
 
 *(An earlier reading of this run credited the flush placement with surviving pandoc's
-native writer. That was the fixture's narrower cells, not the placement: paired against
-identical short cells both placements survive, and against identical wrapping cells
-both fail. The fixture was rebuilt to pair them properly.)*
+native writer. That was the fixture's narrower cells, not the placement: the oracle of
+the time scored a row by its line, and with identical short cells neither placement
+wrapped off it. The complete §5.6 scan fails both placements whether or not the cell
+wraps, because the output is not a pipe table. The fixture was rebuilt to pair them
+properly.)*
 
 **The compact marked case now reaches the oracle too.** The first two tables are
-aligned to isolate the spaced/flush variable; they did not satisfy Phase 0's separate
+aligned to isolate the spaced/flush variable; they did not satisfy the separate
 requirement for compact marked input. The third table begins with no optional cell
 padding and carries three flush row stays. All four GFM-preserving round-trip paths
 keep those stays on accepted rows. `prettier` and pandoc's `gfm` writer align the table;
 `mdformat` and `remark`, which have no table extension in this pinned setup, preserve
-the compact source byte shape. Pandoc's native writer repeats its non-pipe failure.
+the compact source byte shape. Pandoc's native writer repeats its non-pipe failure at
+both releases.
 
 **What the placement does decide is the container's hash**, and this is where the two
 forms of sub-block identity stop behaving alike. §8 removes markers, then strips
@@ -179,6 +227,10 @@ carrier, not just the easier populated case:
 | `mdformat` | no tables plugin: never a table | `1230d5216af8` | drifts | **holds** |
 | `remark` | no `remark-gfm`: never a table | `1230d5216af8` | drifts | **holds** |
 | `pandoc` (gfm) | parses, aligns cells | `8f6d6993bad5` | drifts | drifts |
+
+The pandoc row's three hashes are the same at 3.1.3, 3.1.13, 3.2 and 3.15.
+`carrier_hash.py` itself runs only the `pandoc` on `PATH`; the four were compared by
+calling its functions with each release's binary.
 
 The adjacency trace explains the marker-only result. `mdformat` and `remark` preserve
 the marker immediately after the empty cell's opening delimiter. `prettier` and
@@ -237,10 +289,11 @@ artifact:
 
 | Cell | Verdict | §13 remediation |
 |------|---------|-----------------|
-| pandoc `markdown` writer, marker-only or trailing marker | DROPPED / MANGLED | the `gfm` writer; consumer detects the missing expected marker |
+| pandoc `markdown` writer before 3.2, marker with a blank line before it or directly under a heading, fence or table | DROPPED | the `gfm` writer; consumer detects the missing expected marker |
+| pandoc `markdown` writer, any release measured, marker at the end of or directly under a paragraph, list or quote | MANGLED | the `gfm` writer; from 3.2, also a blank line before the marker |
 | markdown-it default (`html: false`) | LEAKED | `html: true`, or consumer detects the missing expected marker |
 | MDX, HTML-comment form | ERROR | the §3.2 MDX/comment-expression profile |
-| pandoc `markdown` writer, table and in-cell row markers | DROPPED, plus row loss | the `gfm` writer, which preserves the container and keeps each row addressable |
+| pandoc `markdown` writer, table and in-cell row markers | DROPPED plus row loss at 3.1.3, LEFT ITS ROW at 3.15 | the `gfm` writer, which preserves the container and keeps each row addressable |
 | rehype-sanitize | ID renamed | target the `user-content-` id (the GitHub-anchor convention) |
 
 None needed a "§4 side-index": §4's side-index sentence covers quote/prefix/suffix
@@ -248,7 +301,7 @@ None needed a "§4 side-index": §4's side-index sentence covers quote/prefix/su
 
 ## Deferred (logged, not silently dropped)
 
-Out of v1, per the plan's representative-not-exhaustive scope:
+Out of v1, whose tool set is representative rather than exhaustive:
 
 - **Static-site generators**: Hugo/Goldmark, Jekyll/kramdown, Eleventy. The render-emit
   result is expected to track their underlying CommonMark engine (Goldmark, kramdown),
@@ -295,7 +348,7 @@ Out of v1, per the plan's representative-not-exhaustive scope:
   visible data. A complete body followed by ordinary prose stays invisible as marker
   evidence, an unrelated later comment closer proves nothing, and a visible tail does
   not need a later `-->`. The prematurely closed form is not itself a valid §4 marker.
-- Parser mode is pinned to `blank-line` for the whole matrix (decision 4), so a
+- Parser mode is pinned to `blank-line` for the whole matrix, so a
   "relocated" verdict reflects the tool under test, not a segmenter mismatch.
 - The row-association check runs the complete §5.6 candidate scan on both input and
   output, then compares exact normalized cell signatures and selected-container
@@ -316,3 +369,7 @@ Out of v1, per the plan's representative-not-exhaustive scope:
   whose table markers make a cross-table swap observable.
 - Everything runs offline over vendored fixtures; a re-run on a version bump
   re-measures rather than trusting the old verdict.
+- `run.py --pandoc-only` re-measures the four pandoc rows and copies every other record
+  and version from `results.json`. The 3.15 rows come from such a run, on 2026-12-24,
+  which also gave the recorded 3.1.3 verdicts again. The other tools' records are from
+  the earlier full run and were not re-measured with it.

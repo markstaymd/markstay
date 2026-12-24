@@ -94,20 +94,26 @@ is a property of the text and survives outside any one editor or database.
 
 That difference is sharpest at the export boundary. BlockSuite serialises content two
 ways: a lossless snapshot (JSON) that carries every block id, and lossy adapters to
-Markdown, HTML, and plain text. In its own words, "adapters may result in data loss
-during the conversion process, as the target format might not support all the
-structures present in the original data." The Markdown adapter builds an ordinary
-CommonMark/GFM tree and stringifies it; that format has no slot for a block id and the
-adapter writes none, so a block's id does not survive export to Markdown. Recovering
-it means returning to the CRDT document, which is why a separate reader library exists
-to walk the store and pull the ids back out.
+Markdown, HTML, and plain text. In [its own
+words](https://docs.affine.pro/blocksuite-wip/store/transformer-and-adapter),
+"adapters may result in data loss during the conversion process, as the target format
+might not support all the structures present in the original data." The Markdown
+adapter builds an ordinary CommonMark/GFM tree and stringifies it; that format has no
+built-in field for a block id and the adapter writes none, so a block's id does not
+survive export to Markdown. Recovering it means returning to the CRDT document, which
+is why a separate reader library exists to walk the store and pull the ids back out.
 
-This is the clearest statement of what markstay is for. A CRDT editor cannot hand you
-a Markdown file whose blocks keep their identity, because the moment the content
-becomes plain text the ids are gone. markstay is the layer that keeps the id in the
-`.md`. The two are not really competitors: one owns identity inside an application,
-the other carries it in portable text. markstay is what lets a block editor's identity
-survive the trip out to a file.
+This is the clearest statement of what markstay is for. BlockSuite cannot hand you a
+Markdown file whose blocks keep their identity, because its Markdown adapter writes no
+ids. markstay is a layer that keeps the id in the `.md`. The two are not really
+competitors: one owns identity inside an application, the other carries it in portable
+text.
+
+The limit is in that exporter, not in CRDT editors generally. Doco, also built on Yjs,
+documents a Markdown export that, on request, writes each top-level block's id as an HTML
+comment, and it reads the ids back when the edited Markdown is written to the document.
+It is in the [table below](#newer-work-on-the-same-problem-2025-to-2026), with what its
+export leaves behind.
 
 Lexical, Meta's editor framework, shipped the same idea as an experimental extension in
 v0.53.0 (October 2026). Each block carries a stable id in the editor's state, and a
@@ -188,9 +194,9 @@ moves an id onto the wrong block without leaving anything visibly wrong.
 ## Newer work on the same problem (2025 to 2026)
 
 A scan for tools with a release or dated specification since April 2025 (read
-2026-10-17 and 2026-10-31) found nothing that writes a content-independent id into Markdown source
-together with per-block drift evidence and a recovery rule. It found more projects
-than before taking one half of it:
+2026-10-17, 2026-10-31 and 2026-12-24) found nothing that writes a content-independent
+id into Markdown source together with per-block drift evidence and a recovery rule. It
+found more projects than before taking part of it:
 
 | Project | What it does | Where identity lives | Evidence | What it shows |
 |---|---|---|---|---|
@@ -201,10 +207,12 @@ than before taking one half of it:
 | [Dirac](https://github.com/dirac-run/dirac) | A coding agent | A stable line-anchor protocol in its edit tools, not in the file | Hash anchors per line, reconciled with a diff | The same split, at line level, inside one agent's tools |
 | [ai-memory](https://github.com/akitaonrails/ai-memory) | Agent memory as a Markdown wiki in git, with section patches over MCP | The page path plus a database id; a section is addressed by its heading text | The section's sha256, required before a replace | Its users asked to edit single table rows ([#1697](https://github.com/akitaonrails/ai-memory/issues/1697)), which a heading address cannot reach |
 | [Corpus](https://github.com/nicia-ai/corpus) and prose-diff | A Markdown library for agent context, with comments anchored to blocks | Block ids re-derived by matching each save, held in a per-version store | An exact quote per anchor | The same split, with identity rebuilt from structure on every save |
+| [Doco](https://github.com/songofhawk/doco) | A collaborative editor on Yjs with an MCP server; an agent can read a document as Markdown and write it back | Block ids in its store, written on request as an HTML comment before each top-level block | A hash per top-level block, served by [its API](https://doco.page/api-docs/) and not written into the Markdown | An editor can put its block ids in exported Markdown as comments and read them back. A comment belongs to the block after it, so text inserted between the two takes the id. No rule is documented for a block whose comment is lost. API docs, schema and CLI source read 2026-12-24, not run |
 
 Each one reaches the conclusion this page starts from, that identity and evidence are
-different things, and each keeps the identity somewhere other than portable Markdown
-text, or in a form other tools render visibly.
+different things. All but Doco keep the identity somewhere other than portable Markdown
+text, or in a form other tools render visibly. Doco's export does put the id in Markdown,
+in a comment, but the per-block hash stays on its server.
 
 ## What the research literature says
 

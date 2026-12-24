@@ -36,14 +36,22 @@ content hash drift on reflow is expected and is **not** a failure (it is the cor
 | `prettier` | ✅ survives | clean across every block kind; hash drifts on reflow (expected) |
 | `mdformat` | ✅ survives | clean; normalizes bullet style, which drifts the hash (expected) |
 | `remark` + `remark-stringify` | ✅ survives | clean, no drift |
-| `pandoc` (`gfm` → `gfm`) | ✅ survives | clean in every placement |
+| `pandoc` (`gfm` → `gfm`) | ✅ survives | clean in every placement, at every version tested |
 | `remark-mdx` (MDX round-trip) | ✅ survives | preserves the [§3.2](spec.md#3-marker-syntax) `{/* stay:id */}` form |
-| `pandoc` (native `markdown` writer) | ⚠️ degraded | a **trailing inline** marker is rewritten to a `` `<!-- ... -->`{=html} `` code span. **→** keep markers on their own line (a marker-only chunk, which `markstay stamp` already emits), or use the `gfm` writer. Both avoid it. |
+| `pandoc` before 3.2 (native `markdown` writer) | ❌ lost | a marker with a blank line before it, or directly under a heading, fence or table, is moved into a fenced `{=html}` block, where it no longer counts as a marker; a **trailing inline** marker is rewritten to a `` `<!-- ... -->`{=html} `` code span. **→** use the `gfm` writer. Ubuntu 24.04 packages pandoc 3.1.3. |
+| `pandoc` 3.2 and later (native `markdown` writer) | ⚠️ degraded | those same markers survive; a **trailing inline** marker is still rewritten to the code span. **→** use the `gfm` writer, or put a blank line before each marker; `markstay stamp` does not write one. |
 
-In these block fixtures, **every tested formatter preserves separate-line markers**.
-The measured degradation is pandoc's *native* `markdown` writer turning a marker that rides the end
-of a paragraph or list item into an inline code span; it does not happen with the
-`gfm` writer, and not at all when the marker sits on its own line.
+In these block fixtures, **every tested formatter preserves separate-line markers,
+except pandoc's *native* `markdown` writer**. That writer changed in pandoc 3.2 (May
+2024): before that it drops a marker that has a blank line before it, or that sits
+directly under a heading, fence or table, and since then it keeps it. Every version
+tested turns a marker that rides the end of a paragraph, list item or quote into an
+inline code span, and a marker directly under one of those three, with no blank line
+between, counts as riding the end. `markstay stamp` writes its markers directly under
+the block, so this writer turns a freshly stamped file's paragraph, list and quote
+markers into code spans at every version tested. The `gfm` writer does none of this. The
+versions tested are every release from 3.0 to 3.15, and 2.9.2.1, 2.17.1.1 and 2.19.2.
+`pandoc --version` shows which one you have.
 
 ## Render-emit (md → HTML), the visibility axis
 
@@ -84,7 +92,7 @@ table.
 | `mdformat` | round-trip | ✅ survives | strips the padding, keeps the marker on its row |
 | `remark` + `remark-stringify` | round-trip | ✅ survives | clean |
 | `pandoc` (`gfm` → `gfm`) | round-trip | ✅ survives | clean |
-| `pandoc` (native `markdown` writer) | round-trip | ❌ leaves its row | re-tables into a multi-line simple table and strands the marker on a continuation line carrying none of its row's cells. **→** the same remediation as above: use the `gfm` writer |
+| `pandoc` (native `markdown` writer, every version tested) | round-trip | ❌ leaves its row | rewrites the table without pipes, so no line of it is a row a marker can belong to, and a cell that wraps strands its marker on a continuation line carrying none of its row's other cells; before pandoc 3.2 the table's own marker is lost as well. **→** use the `gfm` writer |
 | GitHub (`cmark-gfm`) | render | ✅ invisible | dropped from the rendered HTML, as at block placement |
 | `markdown-it` (`html: true`), `marked`, `python-markdown` | render | ✅ invisible | comment retained in the HTML source, inside the cell |
 | `markdown-it` (default, `html: false`) | render | ❌ leaks | the same default-config trap as everywhere else, here inside a table cell |
@@ -172,9 +180,11 @@ No sanitizer in the set strips the anchor outright.
 
 ## What this means for an adopter
 
-- **The tested formatters preserve these fixtures.** If you use `pandoc`, prefer
-  its `gfm` writer for child markers; separate-line block markers also avoid the
-  measured native-writer degradation.
+- **The tested formatters preserve these fixtures, apart from pandoc's native `markdown`
+  writer.** If you use `pandoc`, use its `gfm` writer. The native writer keeps a block
+  marker intact only from pandoc 3.2, and only when the marker is on its own line, with
+  a blank line before it if it follows a paragraph, list or quote. It takes table-row
+  markers off their rows at every version tested.
 - **The tested HTML-enabled renderers hide these fixture markers**, including
   GitHub and MkDocs. `markdown-it` with HTML disabled exposes them as text.
 - **MDX needs the §3.2 form.** That is what the profile is for.

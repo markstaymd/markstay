@@ -79,13 +79,14 @@ The classifier is proven on hand-labelled cases before the matrix is trusted. Fi
 `eval/render/versions.json`.
 
 Setup needs `mdformat` + `cmarkgfm` (Python) and the pinned JS renderers
-(`cd js && npm install`); `pandoc` and `prettier` are expected on `PATH`. The
-measurement itself is offline.
+(`cd js && npm install`); `prettier` is expected on `PATH`, and two pinned pandoc
+releases are unpacked as `eval/render/README.md` § Setup describes. The measurement
+itself is offline.
 
 ```bash
 cd eval/render
-python3 test_render.py                      # 15/15 classifier self-tests
-python3 run.py                              # regenerates MATRIX.md + results.json
+python3 test_render.py                      # classifier self-tests and the partial-run check
+python3 run.py --pandoc-dir "$DIR"          # regenerates MATRIX.md + results.json
 ```
 
 ## adopt/ , adoption surface

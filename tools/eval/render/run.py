@@ -22,11 +22,18 @@ Offline and deterministic: every tool runs locally over vendored fixtures, no
 network. Run the classifier self-tests first (test_render.py) so the matrix is only
 trusted once the oracle is proven on hand-labelled cases.
 
-    ./.venv/bin/python run.py            # write results.json + MATRIX.md + versions.json
-    ./.venv/bin/python run.py --print    # also print the matrix to stdout
+    ./.venv/bin/python run.py --pandoc-dir DIR    # write results.json + MATRIX.md + versions.json
+    ./.venv/bin/python run.py --pandoc-dir DIR --print    # also print the matrix to stdout
+    python3 run.py --pandoc-dir DIR --pandoc-only    # re-measure the pandoc rows alone
+    python3 run.py --pandoc-dir DIR --check-pandoc 3.1.13 3.2    # print, write nothing
 
-The harness needs mdformat + cmarkgfm + markdown (the eval venv); it re-execs into
-./.venv if it was started with a bare python that cannot import them.
+pandoc is measured at two releases, because its native `markdown` writer behaves
+differently on either side of 3.2 (see PANDOC_PINS). DIR holds the release binaries,
+one directory per version; README.md § Setup says how to fill it.
+
+A full run needs mdformat + cmarkgfm + markdown (the eval venv); it re-execs into
+./.venv if it was started with a bare python that cannot import them. The two
+pandoc-only modes need only markdown-it-py, which the classifier imports.
 """
 
 from __future__ import annotations
@@ -41,18 +48,35 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]                       # umbrella root
 VENV_PY = HERE / ".venv" / "bin" / "python"
 
-# Re-exec into the eval venv if the renderers we import in-process are missing.
-# (A venv's bin/python symlinks to the base interpreter, so comparing resolved
-# executable paths is unreliable; an env sentinel both detects "already re-exec'd"
-# and prevents an infinite loop when the venv itself lacks the modules.)
-try:
-    import mdformat  # noqa: F401
-    import cmarkgfm  # noqa: F401
-    import markdown  # noqa: F401
-except ModuleNotFoundError:
+
+def reexec_into_venv():
+    """Restart under the eval venv, or return if there is none or we are in it.
+
+    A venv's bin/python symlinks to the base interpreter, so comparing resolved
+    executable paths is unreliable; an env sentinel both detects "already re-exec'd"
+    and prevents an infinite loop when the venv itself lacks the modules.
+    """
     if VENV_PY.exists() and not os.environ.get("MARKSTAY_RENDER_REEXEC"):
         os.environ["MARKSTAY_RENDER_REEXEC"] = "1"
         os.execv(str(VENV_PY), [str(VENV_PY), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
+def load_python_renderers():
+    """Import the in-process renderers a full run needs and a pandoc-only run does not."""
+    global mdformat, cmarkgfm, markdown
+    try:
+        import mdformat
+        import cmarkgfm
+        import markdown
+    except ModuleNotFoundError:
+        reexec_into_venv()
+        raise
+
+
+try:
+    import markdown_it  # noqa: F401  (classify needs it, in every mode)
+except ModuleNotFoundError:
+    reexec_into_venv()
     raise
 
 sys.path.insert(0, str(ROOT / "linter"))     # reuse the reference linter (lint_diff)
@@ -62,6 +86,15 @@ import classify  # noqa: E402
 
 JS = HERE / "js" / "render.mjs"
 FIX = HERE / "fixtures"
+
+# The pandoc releases measured, by role. Both stay pinned: 3.2 (2024-05-11) changed how
+# the native `markdown` writer emits a raw HTML block, and releases from before the
+# change are still what some distributions package. `pandoc` is the older behaviour,
+# `pandoc-new` the newer.
+PANDOC_PINS = {"pandoc": "3.1.3", "pandoc-new": "3.15"}
+PANDOC_URL = ("https://github.com/jgm/pandoc/releases/download/%s/"
+              "pandoc-%s-linux-amd64.tar.gz")
+PANDOC_BIN = {}                              # version -> binary, filled by find_pandoc
 
 
 # --- tool runners ----------------------------------------------------------
@@ -79,8 +112,32 @@ def run_prettier(text):
     return _run(["prettier", "--parser", "markdown"], text)
 
 
-def run_pandoc(frm, to, text):
-    return _run(["pandoc", "-f", frm, "-t", to], text)
+def run_pandoc(version, fmt, text):
+    return _run([PANDOC_BIN[version], "-f", fmt, "-t", fmt], text)
+
+
+def find_pandoc(version, pandoc_dir):
+    """Resolve the binary for exactly ``version``, or exit saying how to get it.
+
+    A version that does not match is refused rather than measured, so a verdict
+    cannot be recorded against a release that did not produce it.
+    """
+    candidates = ["pandoc"]
+    if pandoc_dir:
+        candidates.insert(0, str(Path(pandoc_dir).resolve() / version / "bin" / "pandoc"))
+    for cmd in candidates:
+        if _ver_cli([cmd, "--version"], "pandoc ") == version:
+            PANDOC_BIN[version] = cmd
+            return
+    where = pandoc_dir or "DIR"
+    raise SystemExit(
+        "pandoc %s not found (looked at: %s). Nothing was written. To get it:\n"
+        "  mkdir -p %s/%s\n"
+        "  curl -fL %s | tar xz -C %s/%s --strip-components=1\n"
+        "then pass --pandoc-dir %s. Other platforms: "
+        "https://github.com/jgm/pandoc/releases/tag/%s"
+        % (version, ", ".join(candidates), where, version,
+           PANDOC_URL % (version, version), where, version, where, version))
 
 
 def run_mdformat(text):
@@ -101,7 +158,7 @@ def run_pymarkdown(text):
             "err": None, "rc": 0}
 
 
-# --- the pinned tool set (decision 1) --------------------------------------
+# --- the pinned tool set ---------------------------------------------------
 # axis: roundtrip | render | sanitize. `run` maps fixture markdown -> a result
 # dict. `remediation` is the §13 answer printed for a non-green cell.
 
@@ -109,6 +166,20 @@ HTML_FIXTURES = ["blocks", "blocks_trailing", "hash", "rows"]
 
 # The row carrier originally discharged §14's gate and is normative under §5.6, so
 # it contributes to each tool's headline verdict as well as its detailed section.
+
+
+def pandoc_tools(role, native_remediation):
+    """The gfm and native-writer round-trips for one pinned pandoc release."""
+    version = PANDOC_PINS[role]
+    return [
+        {"key": role + "-gfm", "label": "pandoc %s (gfm → gfm)" % version,
+         "axis": "roundtrip", "run": lambda t: run_pandoc(version, "gfm", t),
+         "fixtures": HTML_FIXTURES},
+        {"key": role + "-markdown", "label": "pandoc %s (markdown → markdown)" % version,
+         "axis": "roundtrip", "run": lambda t: run_pandoc(version, "markdown", t),
+         "fixtures": HTML_FIXTURES, "remediation": native_remediation},
+    ]
+
 
 TOOLS = [
     # --- source round-trip (md -> md) -------------------------------------
@@ -118,12 +189,11 @@ TOOLS = [
      "run": run_mdformat, "fixtures": HTML_FIXTURES},
     {"key": "remark", "label": "remark + remark-stringify", "axis": "roundtrip",
      "run": lambda t: run_node("remark", t), "fixtures": HTML_FIXTURES},
-    {"key": "pandoc-gfm", "label": "pandoc (gfm → gfm)", "axis": "roundtrip",
-     "run": lambda t: run_pandoc("gfm", "gfm", t), "fixtures": HTML_FIXTURES},
-    {"key": "pandoc-markdown", "label": "pandoc (markdown → markdown)", "axis": "roundtrip",
-     "run": lambda t: run_pandoc("markdown", "markdown", t), "fixtures": HTML_FIXTURES,
-     "remediation": "use the `gfm` writer, which preserves both block and row "
-                    "carriers"},
+    *pandoc_tools("pandoc", "use the `gfm` writer, which preserves both block and row "
+                            "carriers"),
+    *pandoc_tools("pandoc-new", "keep a block marker on its own line with a blank line "
+                                "before it, or use the `gfm` writer; a row marker needs "
+                                "the `gfm` writer"),
     {"key": "remark-mdx", "label": "remark-mdx (§3.2 round-trip)", "axis": "roundtrip",
      "run": lambda t: run_node("remark-mdx", t), "fixtures": ["mdx"]},
 
@@ -188,7 +258,12 @@ def process_tool(tool):
             res = tool["run"](md)
             v = classifier(md, res)
         records.append({"fixture": fx, **v})
+    return make_cell(tool, records), records
 
+
+def make_cell(tool, records):
+    """The tool's matrix cell, derived from its per-fixture records alone."""
+    axis = tool["axis"]
     # Cell verdict = worst across fixtures, except MDX whose headline is its §3.2
     # (primary) fixture; the HTML-comment ERROR is the documented limitation, noted
     # but not the headline.
@@ -212,16 +287,23 @@ def process_tool(tool):
     elif divergent:
         note += " (differs on: %s)" % ", ".join(divergent)
 
-    cell = {
+    return {
         "key": tool["key"], "label": tool["label"], "axis": axis,
         "verdict": cell_verdict, "note": note,
         "remediation": tool.get("remediation"),
         "fixtures": {r["fixture"]: {"verdict": r["verdict"], "note": r["note"]} for r in records},
     }
-    return cell, records
 
 
-# --- version pinning (Phase 0 guardrail) -----------------------------------
+# --- version pinning -------------------------------------------------------
+
+PYTHON_PACKAGES = ("mdformat", "cmarkgfm", "markdown", "markdown-it-py")
+NPM_PACKAGES = ("markdown-it", "marked", "remark-parse", "remark-stringify",
+                "remark-mdx", "@mdx-js/mdx", "rehype-sanitize", "dompurify",
+                "remark-rehype", "rehype-stringify")
+VERSION_KEYS = (*PANDOC_PINS, "prettier", "node", "python", *PYTHON_PACKAGES,
+                *("npm:" + name for name in NPM_PACKAGES))
+
 
 def _ver_cli(cmd, prefix=""):
     try:
@@ -234,12 +316,12 @@ def _ver_cli(cmd, prefix=""):
 def capture_versions():
     import importlib.metadata as md
     versions = {
-        "pandoc": _ver_cli(["pandoc", "--version"], "pandoc "),
+        **PANDOC_PINS,                       # find_pandoc has matched each binary
         "prettier": _ver_cli(["prettier", "--version"]),
         "node": _ver_cli(["node", "--version"]),
         "python": sys.version.split()[0],
     }
-    for pkg in ("mdformat", "cmarkgfm", "markdown", "markdown-it-py"):
+    for pkg in PYTHON_PACKAGES:
         try:
             versions[pkg] = md.version(pkg)
         except Exception:  # noqa: BLE001
@@ -248,9 +330,7 @@ def capture_versions():
     lock = HERE / "js" / "package-lock.json"
     if lock.exists():
         data = json.loads(lock.read_text())
-        for name in ("markdown-it", "marked", "remark-parse", "remark-stringify",
-                     "remark-mdx", "@mdx-js/mdx", "rehype-sanitize", "dompurify",
-                     "remark-rehype", "rehype-stringify"):
+        for name in NPM_PACKAGES:
             p = data.get("packages", {}).get("node_modules/" + name)
             if p:
                 versions["npm:" + name] = p["version"]
@@ -292,6 +372,24 @@ def render_matrix_md(cells, versions):
     out.append("|------|---------|-------|")
     for c in by_axis["roundtrip"]:
         out.append("| `%s` | %s | %s |" % (c["label"], VERDICT_MARK[c["verdict"]], _cellnote(c)))
+    out.append("")
+    out.append("**pandoc's native `markdown` writer changed at 3.2 (2024-05-11).** "
+               "Before 3.2, a marker with a blank line before it, or directly under a "
+               "heading, fence or table, comes out inside a fenced `{=html}` block and "
+               "is lost. From 3.2 it comes out as the same plain comment. On both sides, a marker with no blank line between it and the "
+               "paragraph, list or quote above it becomes a "
+               "`` `<!-- ... -->`{=html} `` code span, and a row marker leaves its row. "
+               "The `gfm` writer is clean on both sides. Measured at every release from "
+               "3.0 to 3.15 and at 2.9.2.1, 2.17.1.1 and 2.19.2; `FINDINGS.md` has the "
+               "boundary measurement.\n")
+    out.append("Per fixture, for the native writer:\n")
+    native = [c for c in by_axis["roundtrip"] if c["key"] in
+              [role + "-markdown" for role in PANDOC_PINS]]
+    out.append("| Fixture | %s |" % " | ".join("`%s`" % c["label"] for c in native))
+    out.append("|---------|%s" % ("---------|" * len(native)))
+    for fx in HTML_FIXTURES:
+        out.append("| `%s` | %s |" % (fx, " | ".join(
+            VERDICT_MARK[c["fixtures"][fx]["verdict"]] for c in native)))
     out.append("")
 
     out.append("## Render-emit (md → HTML): the visibility axis\n")
@@ -362,24 +460,113 @@ def _cellnote(c):
 
 # --- main ------------------------------------------------------------------
 
+def check_pandoc(wanted, pandoc_dir):
+    """Print the pandoc verdicts at any releases, for locating a behaviour change."""
+    for version in wanted:
+        find_pandoc(version, pandoc_dir)
+    for version in wanted:
+        for fmt in ("gfm", "markdown"):
+            for fx in HTML_FIXTURES:
+                md = load_fixture(fx)
+                v = classify.roundtrip_verdict(md, run_pandoc(version, fmt, md))
+                print("%-8s %-9s %-16s %-12s %s"
+                      % (version, fmt, fx, v["verdict"], v["note"]))
+
+
+PANDOC_KEYS = {role + suffix for role in PANDOC_PINS for suffix in ("-gfm", "-markdown")}
+
+
+def carried_over(results):
+    """What a --pandoc-only run keeps: (cells, records by tool, versions).
+
+    Raises unless ``results`` is a complete measurement by this harness. Every
+    non-pandoc tool needs one record per fixture, in order, and the cell those records
+    produce, so an added, removed or relabelled tool or fixture is a mismatch and not a
+    merge. It cannot see an edited fixture file, an upgraded tool, or an edited
+    classifier or linter: each of those needs a full run.
+    """
+    import importlib.metadata
+
+    def need(ok):
+        if not ok:
+            raise ValueError("results.json does not match this harness")
+
+    need(set(results) == {"parse_mode", "versions", "cells", "records"})
+    need(results["parse_mode"] == classify.PARSE_MODE)
+    versions = results["versions"]
+    need(set(versions) == set(VERSION_KEYS))
+    need(all(isinstance(v, str) and v for v in versions.values()))
+    # The classifier parses with it, so both halves of the matrix need the same one.
+    need(versions["markdown-it-py"] == importlib.metadata.version("markdown-it-py"))
+
+    kept = [t for t in TOOLS if t["key"] not in PANDOC_KEYS]
+    cells = [c for c in results["cells"] if c["key"] not in PANDOC_KEYS]
+    records = [r for r in results["records"] if r["tool"] not in PANDOC_KEYS]
+    need([(r["tool"], r["fixture"]) for r in records]
+         == [(t["key"], fx) for t in kept for fx in t["fixtures"]])
+    need(all(set(r) == {"tool", "axis", "fixture", "verdict", "note"}
+             and r["verdict"] in VERDICT_MARK and isinstance(r["note"], str)
+             for r in records))
+    by_tool = {t["key"]: [r for r in records if r["tool"] == t["key"]] for t in kept}
+    need(all(r["axis"] == t["axis"] for t in kept for r in by_tool[t["key"]]))
+    need(cells == [make_cell(t, by_tool[t["key"]]) for t in kept])
+    return ({c["key"]: c for c in cells}, by_tool, {**versions, **PANDOC_PINS})
+
+
+def load_carried_over():
+    """`carried_over` on the results file, or the one refusal for anything amiss."""
+    try:
+        return carried_over(json.loads((HERE / "results.json").read_text()))
+    except (OSError, ValueError, LookupError, TypeError, AttributeError, ImportError):
+        raise SystemExit(
+            "--pandoc-only needs a results.json that this harness wrote in full, with the "
+            "same tools, fixtures, parser mode and markdown-it-py. This one does not "
+            "match; run without --pandoc-only. Nothing was written.") from None
+
+
 def main():
     import argparse
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--print", action="store_true", help="print the matrix to stdout")
     ap.add_argument("--no-self-test", action="store_true",
                     help="skip the classifier self-tests (not recommended)")
+    ap.add_argument("--pandoc-dir", metavar="DIR",
+                    help="directory holding <version>/bin/pandoc for each pinned release; "
+                         "a `pandoc` on PATH is used for the version it reports")
+    ap.add_argument("--pandoc-only", action="store_true",
+                    help="re-measure the pandoc rows and carry every other record and "
+                         "version over from results.json unchanged")
+    ap.add_argument("--check-pandoc", nargs="+", metavar="VERSION",
+                    help="print the pandoc verdicts at these releases and write nothing")
     args = ap.parse_args()
+
+    if not (args.pandoc_only or args.check_pandoc):
+        load_python_renderers()
 
     if not args.no_self_test:
         import test_render
         test_render.run_self_tests()  # raises on failure: the matrix is untrusted otherwise
 
-    versions = capture_versions()
-    (HERE / "versions.json").write_text(json.dumps(versions, indent=2) + "\n")
+    if args.check_pandoc:
+        check_pandoc(args.check_pandoc, args.pandoc_dir)
+        return
+
+    kept = load_carried_over() if args.pandoc_only else None
+    for version in PANDOC_PINS.values():
+        find_pandoc(version, args.pandoc_dir)
+
+    versions = kept[2] if kept else capture_versions()
 
     cells = []
     all_records = []
     for tool in TOOLS:
+        if kept and tool["key"] not in PANDOC_KEYS:
+            cells.append(kept[0][tool["key"]])
+            all_records.extend(kept[1][tool["key"]])
+            print("  %-34s %s (carried over)" % (tool["label"], cells[-1]["verdict"]),
+                  file=sys.stderr)
+            continue
         cell, records = process_tool(tool)
         cells.append(cell)
         for r in records:
@@ -388,6 +575,7 @@ def main():
 
     results = {"parse_mode": classify.PARSE_MODE, "versions": versions,
                "cells": cells, "records": all_records}
+    (HERE / "versions.json").write_text(json.dumps(versions, indent=2) + "\n")
     (HERE / "results.json").write_text(json.dumps(results, indent=2) + "\n")
 
     matrix = render_matrix_md(cells, versions)

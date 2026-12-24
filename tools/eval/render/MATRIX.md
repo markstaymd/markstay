@@ -13,9 +13,22 @@ Does the formatter preserve the marker, on the right block, when it reflows the 
 | `prettier` | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected) |
 | `mdformat` | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected) |
 | `remark + remark-stringify` | ✅ SURVIVES | clean, no drift |
-| `pandoc (gfm → gfm)` | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected) |
-| `pandoc (markdown → markdown)` | ❌ DROPPED | marker(s) lost: c1, h1, l1, p1, q1, t1; **→** use the `gfm` writer, which preserves both block and row carriers |
+| `pandoc 3.1.3 (gfm → gfm)` | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected) |
+| `pandoc 3.1.3 (markdown → markdown)` | ❌ DROPPED | marker(s) lost: c1, h1, l1, p1, q1, t1; **→** use the `gfm` writer, which preserves both block and row carriers |
+| `pandoc 3.15 (gfm → gfm)` | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected) |
+| `pandoc 3.15 (markdown → markdown)` | ❌ LEFT ITS ROW | marker(s) no longer on their accepted §5.6 body row: rc1, rc2, rc3, rf1, rf2, rf3, rs1, rs2, rs3; marker(s) no longer in their original selected container: rc1, rc2, rc3, rf1, rf2, rf3, rs1, rs2, rs3; marker(s) also rewritten or changed: rc1, rc2, rc3, rf1, rf2, rf3, rs1, rs2, rs3 (differs on: blocks, blocks_trailing, hash); **→** keep a block marker on its own line with a blank line before it, or use the `gfm` writer; a row marker needs the `gfm` writer |
 | `remark-mdx (§3.2 round-trip)` | ✅ SURVIVES | clean, no drift |
+
+**pandoc's native `markdown` writer changed at 3.2 (2024-05-11).** Before 3.2, a marker with a blank line before it, or directly under a heading, fence or table, comes out inside a fenced `{=html}` block and is lost. From 3.2 it comes out as the same plain comment. On both sides, a marker with no blank line between it and the paragraph, list or quote above it becomes a `` `<!-- ... -->`{=html} `` code span, and a row marker leaves its row. The `gfm` writer is clean on both sides. Measured at every release from 3.0 to 3.15 and at 2.9.2.1, 2.17.1.1 and 2.19.2; `FINDINGS.md` has the boundary measurement.
+
+Per fixture, for the native writer:
+
+| Fixture | `pandoc 3.1.3 (markdown → markdown)` | `pandoc 3.15 (markdown → markdown)` |
+|---------|---------|---------|
+| `blocks` | ❌ DROPPED | ✅ SURVIVES |
+| `blocks_trailing` | ❌ DROPPED | ⚠️ MANGLED |
+| `hash` | ❌ DROPPED | ✅ SURVIVES |
+| `rows` | ❌ DROPPED | ❌ LEFT ITS ROW |
 
 ## Render-emit (md → HTML): the visibility axis
 
@@ -39,8 +52,10 @@ A GFM row is one line. A §5.6 writer has one canonical carrier position, inside
 | `prettier` | roundtrip | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected); 9 in-cell row marker(s) still on accepted rows |
 | `mdformat` | roundtrip | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected); 9 in-cell row marker(s) still on accepted rows |
 | `remark + remark-stringify` | roundtrip | ✅ SURVIVES | clean, no drift; 9 in-cell row marker(s) still on accepted rows |
-| `pandoc (gfm → gfm)` | roundtrip | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected); 9 in-cell row marker(s) still on accepted rows |
-| `pandoc (markdown → markdown)` | roundtrip | ❌ DROPPED | marker(s) lost: tblc, tblf, tbls |
+| `pandoc 3.1.3 (gfm → gfm)` | roundtrip | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected); 9 in-cell row marker(s) still on accepted rows |
+| `pandoc 3.1.3 (markdown → markdown)` | roundtrip | ❌ DROPPED | marker(s) lost: tblc, tblf, tbls |
+| `pandoc 3.15 (gfm → gfm)` | roundtrip | ✅ SURVIVES | clean; §8 hash drifts on reflow (expected); 9 in-cell row marker(s) still on accepted rows |
+| `pandoc 3.15 (markdown → markdown)` | roundtrip | ❌ LEFT ITS ROW | marker(s) no longer on their accepted §5.6 body row: rc1, rc2, rc3, rf1, rf2, rf3, rs1, rs2, rs3; marker(s) no longer in their original selected container: rc1, rc2, rc3, rf1, rf2, rf3, rs1, rs2, rs3; marker(s) also rewritten or changed: rc1, rc2, rc3, rf1, rf2, rf3, rs1, rs2, rs3 |
 | `GitHub (cmark-gfm)` | render | ✅ INVISIBLE | comment dropped from output (invisible) |
 | `markdown-it (html: true)` | render | ✅ INVISIBLE | comment retained in HTML source (invisible) |
 | `markdown-it (default, html: false)` | render | ❌ LEAKED | marker(s) rendered as visible text: rc1, rc2, rc3, rf1, rf2, rf3, rs1, rs2, rs3, tblc, tblf, tbls |
@@ -63,6 +78,7 @@ A re-run on a version bump re-measures rather than trusting these verdicts (see 
 | Tool | Version |
 |------|---------|
 | `pandoc` | 3.1.3 |
+| `pandoc-new` | 3.15 |
 | `prettier` | 3.8.0 |
 | `node` | v22.22.0 |
 | `python` | 3.12.3 |

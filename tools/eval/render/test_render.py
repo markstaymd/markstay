@@ -1,18 +1,30 @@
 #!/usr/bin/env python3
 """Classifier self-tests: prove the per-axis oracle on hand-labelled cases before
-the matrix is trusted (the plan's "parser-verified, not grep'd" acceptance gate).
+the matrix is trusted, so a verdict comes from a parser and not from a grep.
 
 Each case feeds a classifier a known input/output pair and asserts the verdict, so
 a regression in `classify.py` (a missed relocation, a mangle read as survival, a
 sanitizer rename read as a strip) is caught here, not silently in the matrix. Run
 standalone (`./.venv/bin/python test_render.py`) or via `run.py`, which calls
 `run_self_tests()` first and refuses to build the matrix if it raises.
+
+Run standalone, it also checks what `run.py --pandoc-only` accepts: the committed
+`results.json` carries over unchanged, and one with any part missing is refused with
+no file written. That needs no pandoc and none of the other tools, and supplies the
+recorded markdown-it-py version itself, so it passes whichever version is installed.
 """
 
 from __future__ import annotations
 
+import contextlib
+import copy
+import importlib.metadata
+import io
+import json
 import sys
+import tempfile
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -609,5 +621,137 @@ def _check(axis, name, want, got, failures):
         failures.append("[%s] %s: want %s, got %s" % (axis, name, want, got))
 
 
+# --- what --pandoc-only carries over ---------------------------------------
+
+def _damaged_results(good, pandoc_keys):
+    """Yield (name, results) with one required part removed, or one value altered."""
+    def without(name, *path):
+        bad = copy.deepcopy(good)
+        at = bad
+        for step in path[:-1]:
+            at = at[step]
+        del at[path[-1]]
+        return "missing " + name, bad
+
+    for key in good:
+        yield without(key, key)
+    for key in good["versions"]:
+        yield without("version " + key, "versions", key)
+    for kind, owner in (("cells", "key"), ("records", "tool")):
+        for i, item in enumerate(good[kind]):
+            if item[owner] in pandoc_keys:
+                continue
+            name = "%s %d (%s)" % (kind, i, item[owner])
+            yield without(name, kind, i)
+            if "axis" in item:
+                bad = copy.deepcopy(good)
+                bad[kind][i]["axis"] = "render" if item["axis"] != "render" else "roundtrip"
+                yield "altered axis in " + name, bad
+            for key in item:
+                yield without("%s %s" % (name, key), kind, i, key)
+            for fx in item.get("fixtures", ()):
+                yield without("%s fixture %s" % (name, fx), kind, i, "fixtures", fx)
+                for key in item["fixtures"][fx]:
+                    yield without("%s fixture %s %s" % (name, fx, key),
+                                  kind, i, "fixtures", fx, key)
+            bad = copy.deepcopy(good)
+            bad[kind].append(copy.deepcopy(item))
+            yield "duplicate " + name, bad
+            bad = copy.deepcopy(good)
+            bad[kind][i]["verdict"] = "ERROR" if item["verdict"] != "ERROR" else "INVISIBLE"
+            yield "altered verdict in " + name, bad
+    yield "altered parse_mode", {**good, "parse_mode": "commonmark"}
+    yield "extra key", {**good, "extra": 1}
+    for name, change in (("extra version", {"extra": "1.0"}), ("empty version", {"node": ""})):
+        yield name, {**good, "versions": {**good["versions"], **change}}
+
+
+REFUSED = "run without --pandoc-only. Nothing was written."
+OUTPUTS = ("results.json", "versions.json", "MATRIX.md")
+
+
+def _pandoc_only(run, text, installed):
+    """Run `run.py --pandoc-only` in a scratch directory over ``text``.
+
+    ``installed`` is the markdown-it-py version to report, or an exception to raise.
+    pandoc is a stub that echoes its input. Returns (how it ended, files before, after).
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for out in OUTPUTS[1:]:
+            (tmp / out).write_text("untouched")
+        if text is not None:
+            (tmp / OUTPUTS[0]).write_text(text)
+        before = {p.name: p.read_text() for p in tmp.iterdir()}
+        with mock.patch.object(run, "HERE", tmp), \
+                mock.patch.object(run, "find_pandoc"), \
+                mock.patch.object(run, "run_pandoc",
+                                  lambda version, fmt, md: {"out": md, "err": None, "rc": 0}), \
+                mock.patch.object(importlib.metadata, "version", side_effect=[installed]), \
+                mock.patch.object(sys, "argv", ["run.py", "--pandoc-only", "--no-self-test"]), \
+                contextlib.redirect_stderr(io.StringIO()):
+            try:
+                run.main()
+                ended = "completed"
+            except SystemExit as e:
+                ended = str(e)
+            except Exception as e:  # noqa: BLE001
+                ended = "raised %r" % e
+        return ended, before, {p.name: p.read_text() for p in tmp.iterdir()}
+
+
+def run_carry_over_tests():
+    """`--pandoc-only` keeps a complete results.json as it is and refuses any other."""
+    import run
+    good = json.loads((HERE / "results.json").read_text())
+    recorded = good["versions"]["markdown-it-py"]
+    failures = []
+
+    def others(results):
+        return ([c for c in results["cells"] if c["key"] not in run.PANDOC_KEYS],
+                [r for r in results["records"] if r["tool"] not in run.PANDOC_KEYS],
+                {k: v for k, v in results["versions"].items() if k not in run.PANDOC_PINS})
+
+    # pandoc's own rows and pins are re-measured, so they may be absent or old.
+    no_pandoc = dict(good)
+    no_pandoc["cells"], no_pandoc["records"], _ = others(good)
+    old_pin = {**good, "versions": {**good["versions"], **dict.fromkeys(run.PANDOC_PINS, "0")}}
+    accepted = (("committed", good), ("pandoc rows absent", no_pandoc), ("old pins", old_pin))
+    for name, results in accepted:
+        ended, _, after = _pandoc_only(run, json.dumps(results), recorded)
+        if ended != "completed":
+            failures.append("%s: %s" % (name, ended))
+            continue
+        wrote = json.loads(after["results.json"])
+        if others(wrote) != others(good):
+            failures.append("%s: another tool's results did not carry over unchanged" % name)
+        if wrote["versions"] != {**good["versions"], **run.PANDOC_PINS}:
+            failures.append("%s: wrong versions written" % name)
+
+    refused = [(name, json.dumps(bad), recorded)
+               for name, bad in _damaged_results(good, run.PANDOC_KEYS)]
+    refused += [(name, text, recorded) for name, text in
+                (("invalid JSON", "{"), ("a list", "[]"), ("null", "null"), ("no file", None))]
+    refused += [
+        ("another markdown-it-py", json.dumps(good), recorded + ".1"),
+        ("no markdown-it-py metadata", json.dumps(good),
+         importlib.metadata.PackageNotFoundError("markdown-it-py")),
+    ]
+    for name, text, installed in refused:
+        ended, before, after = _pandoc_only(run, text, installed)
+        if not ended.endswith(REFUSED):
+            failures.append("%s: %s" % (name, ended))
+        if after != before:
+            failures.append("%s: a file was written" % name)
+
+    for f in failures:
+        print("FAIL:", f, file=sys.stderr)
+    if failures:
+        raise AssertionError("%d carry-over checks failed" % len(failures))
+    print("carry-over: %d complete results kept, %d others refused"
+          % (len(accepted), len(refused)), file=sys.stderr)
+
+
 if __name__ == "__main__":
     run_self_tests(verbose=True)
+    run_carry_over_tests()

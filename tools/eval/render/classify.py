@@ -1,4 +1,4 @@
-"""Per-axis survival oracles for the render matrix (the core of decision 2).
+"""Per-axis survival oracles for the render matrix.
 
 A "renderer" is two different pipelines with two different correct outcomes, so
 there is no single shared comparator. This module holds three classifiers:
@@ -36,7 +36,7 @@ from html.parser import HTMLParser
 import markstay_lint as L
 from markdown_it import MarkdownIt
 
-# Decision 4: pin ONE segmenter for the whole matrix so a "relocated" verdict
+# Pin ONE segmenter for the whole matrix so a "relocated" verdict
 # reflects the tool under test, not a blank-line/CommonMark segmenter mismatch.
 PARSE_MODE = "blank-line"
 
