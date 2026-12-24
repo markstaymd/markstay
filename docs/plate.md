@@ -117,7 +117,7 @@ published `markstay` 0.14.0:
 Plate withBlockId vs markstay , what survives an AI edit of the same .md?
 
   source  : a real sonnet 'restructure' rewrite (captured 2026-06-22), mean block similarity 0.713
-  doc     : 10 blocks; markstay bridges 8 (the list + table are below block granularity, SPEC §5.1/§14)
+  doc     : 10 blocks; markstay bridges 8 (this bridge does not map the list + table)
             skipped b4-91e5: "- The partner identifier resolves to an…"
             skipped b8-1f07: "| Stage | Retries | Backoff |"
 

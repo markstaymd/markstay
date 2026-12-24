@@ -1,17 +1,20 @@
-// Plate vs markstay before/after demo , the skeptic-converter for ROADMAP Vein 3a.
+// Plate vs markstay before/after demo: the runnable half of the case study at
+// https://markstay.org/plate/.
 //
 // Plate's `withBlockId` writes a block id into the `.md`, but that is ALL it writes:
 // no content fingerprint and no reader. So when an AI edits the document, Plate cannot
 // tell you a block's content drifted, and if the `<block>` wrapper is stripped the id
-// is simply gone (Plate's own deserialize recovers `id: null` and corrupts the body).
+// is simply gone (Plate's own deserialize recovers `id: null` and no block type, and
+// through 53.3.17 it corrupts the body as well).
 // markstay carries the same id PLUS a body hash (SPEC §8) and a quote selector (§9),
 // so it answers both questions. This demo proves the gap on a REAL model edit.
 //
 // It runs in one command with NO API key: it replays the same captured sonnet rewrite
 // the attachment eval froze into eval/attachment/llm/demo_fixture.json (a real
 // model's output, deterministic to reproduce). The doc has 10 blocks; markstay's
-// blank-line core bridges 8 of them , the list and the table are below block
-// granularity (SPEC §5.1/§14), which the demo reports honestly rather than hiding.
+// blank-line core bridges 8 of them. The bridge skips the list and the table: it does not
+// implement child identity (SPEC §§5.5-5.6), so Plate's per-item ids have no mapping, and
+// Plate's table wrapping is not validated. The demo reports both rather than hiding them.
 //
 // Ordering is load-bearing: the document is converted to markstay BEFORE the edit, so
 // each marker carries the pre-edit hash. Converting after the edit would hash the new
@@ -151,7 +154,7 @@ function render(c) {
   p(`  source  : a real ${c.meta.model} '${c.meta.task}' rewrite (captured ` +
     `${c.meta.captured}), mean block similarity ${c.meta.sim}`);
   p(`  doc     : ${c.nTotal} blocks; markstay bridges ${c.nSupported} ` +
-    `(the list + table are below block granularity, SPEC §5.1/§14)`);
+    `(this bridge does not map the list + table)`);
   c.skipped.forEach((s) =>
     p(`            skipped ${s.id}: "${firstLine(s.before, 40)}"`));
   p();

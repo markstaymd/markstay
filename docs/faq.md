@@ -61,8 +61,9 @@ is still welcome and would inform later versions.
 
 Only if they are told to. This was measured, not assumed (see the
 [findings](evaluation.md)). Structure-preserving edits (translation, targeted changes)
-keep markers regardless. Full-document rewrites and "clean up" passes strip nearly all
-of them when the model is not told, and keep all of them when it is. The practical
+keep markers regardless. When the model is not told, a full-document rewrite keeps about
+37% of them and a "clean up" about 5%; when it is told, it kept every HTML-comment marker
+in the test. The practical
 consequence is that durability for agent workflows is a *preservation contract* (an
 explicit instruction plus a post-edit [linter](linter.md)), not a property of the
 syntax.

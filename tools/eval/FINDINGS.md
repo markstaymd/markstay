@@ -39,9 +39,10 @@ reason to prefer a visible or attribute syntax over the HTML comment.
 Structure-preserving operations (translate, targeted edit) keep markers whether
 or not the model is told. Full-document regeneration drops markers when the model
 is not told , a "clean up" wipes nearly all of them (5% naive survival), a rewrite
-most (37%). Told to preserve them, both recover to ~96-100%: a spot check of a
-naive cleanup stripped 0 of 10 HTML comments, and the same model told to preserve
-kept 10 of 10.
+most of them (37% survive). Told to preserve them, both recover to ~96-97%. For the two HTML
+comment forms (with and without a hash), four of the five models kept none in a naive
+cleanup, and Opus kept all of them in three of its four runs (two documents, two forms);
+told to preserve them, every model kept every one, on every task.
 
 **3. Frontmatter placement does not help; it hurts.** Putting ids in a YAML
 frontmatter map instead of inline scores *worse* (45% naive / 84% instructed):
@@ -53,8 +54,8 @@ instructed.
 gpt4o-mini 70% / haiku 73% / kimi 76% / sonnet 82% / opus 90% overall. Better
 models preserve a little more, but the instruction dominates the model. Adding a
 third vendor family (Moonshot's Kimi K2.6) corroborates the headline: 100%
-instructed survival on every inline syntax but the MDX comment, which lost one
-cleanup cell of eight, with the out-of-band frontmatter again the laggard. The preservation-contract result is not specific to Anthropic or
+instructed survival on every inline syntax but the MDX comment, where Kimi lost one of
+its eight cells (a cleanup), with the out-of-band frontmatter again the laggard. The preservation-contract result is not specific to Anthropic or
 OpenAI.
 
 ## Conclusions for the spec

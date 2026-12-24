@@ -665,7 +665,7 @@ crosses neither. The scan reads LF-normalized text (§8).
 2. A line whose content starts with `<`, once any `>` and list-marker prefixes and any
  spaces or tabs are set aside, begins an HTML block. On the first line a U+FEFF
  byte-order mark at the very start of the document is set aside too, as pandoc strips
- it; a U+FEFF anywhere else is ordinary text. An HTML block and an HTML block has no inline
+ it; a U+FEFF anywhere else is ordinary text. An HTML block has no inline
  content. A block that begins with `<!--`, `<?`, `<!` and an ASCII letter, `<![CDATA[`,
  or one of `<script`, `<pre`, `<style` or `<textarea` not followed by an ASCII letter,
  digit or `-` runs to the first line holding its end condition, `-->`, `?>`, `>`, `]]>`, or for the four tag
@@ -680,7 +680,7 @@ crosses neither. The scan reads LF-normalized text (§8).
  first blank line after every end condition it has seen is met, and not before,
  because the line holding an end condition may already be paragraph text that runs on
  into the next.
-<!-- stay:Th7mbYDW hash=sha256:5cfeccb1a530 -->
+<!-- stay:Th7mbYDW hash=sha256:0a15d9704d4e -->
 
 The scan **stops for the rest of the stretch** at the first of the following, and the
 spans it has already closed stand. A **passed-over marker** is an HTML-form
@@ -2099,10 +2099,11 @@ deleted MUST resolve to detached.
 <!-- stay:5QmPEhKi hash=sha256:b7d757551967 -->
 
 Markdown is routinely edited by machines, and that is exactly when stays are lost:
-a naive full-document rewrite strips nearly every marker, an instructed one keeps
-them all (`eval/FINDINGS.md`). The contract an editing agent honours is therefore
+in the eval a naive "clean up" keeps about 5% of markers and a naive rewrite about 37%,
+while told to preserve them a model keeps every HTML-comment marker
+(`eval/FINDINGS.md`). The contract an editing agent honours is therefore
 part of the spec, not an implementation note.
-<!-- stay:8a639fKv hash=sha256:7ab0f78ca5d8 -->
+<!-- stay:8a639fKv hash=sha256:4a7a8a225893 -->
 
 An agent editing a markstay document MUST:
 <!-- stay:y3xtU7es hash=sha256:cb465afc2094 -->
@@ -2214,9 +2215,9 @@ documents.
 
 | Failure mode | Answer |
 |--------------|--------|
-| **Marker detachment** (edit splits/merges/moves a block) | hash-drift check (§8) + quote recovery (§9) + explicit stale state (§10). On distinct prose the marker→hash→quote ladder re-attaches 99% of ids with zero false attachment; near-duplicate blocks are the residual risk, so a quote match without a clear margin surfaces as detached. |
+| **Marker detachment** (edit splits/merges/moves a block) | hash-drift check (§8) + quote recovery (§9) + explicit stale state (§10). On distinct prose, with every marker stripped, the hash and quote tiers re-attach 99% of ids with zero false attachment across the nine kinds of edit measured. Two risks remain: near-duplicate blocks, so a quote match without a clear margin surfaces as detached, and a block replaced in place by an unrelated one, which can keep the old id (1 of 46 in the eval). |
 | **Sanitizer stripping** (a pipeline removes HTML comments) | the MDX/attribute profiles (§3.2), and consumers that detect a missing expected marker. |
-| **AI regeneration churn** (an agent drops or reassigns markers) | the AI editing contract (§11): a preservation instruction restores survival to 100% in the eval; a post-edit linter catches silent loss; generated non-semantic ids (§6) give a model nothing to "improve." |
+| **AI regeneration churn** (an agent drops or reassigns markers) | the AI editing contract (§11): a preservation instruction keeps every HTML-comment marker in the eval, and 97.5% of the MDX form; a post-edit linter catches silent loss; generated non-semantic ids (§6) give a model nothing to "improve." |
 | **Copy-paste duplication** | copy mints a new id (§7); tools detect and repair duplicates. |
 | **Granularity disagreement** | granularity pinned to whole blocks (§5.1); loose lists and blank-line fences are handled by CommonMark-tree attachment (§5.2). |
 | **Metadata read as content** (a `status:` flip drifts a hash; the two segmenters disagree about what frontmatter even is) | leading YAML frontmatter is excluded from segmentation under both segmenters (§5.3), so it is never stamped and never hashed. |
@@ -2225,7 +2226,7 @@ documents.
 | **A carrier captured by the line it shares, or by its own evidence** (a cell ending in a backslash escapes the marker's opening bracket; an unclosed comment, tag or raw-text element takes the marker's closer or its `>`; a `quote` value closes a link title or splits a GFM cell) | a writer refuses a carrier whose text carries a character that can begin a capture, judged by presence rather than by meaning and read outside the plain markers already in that text, writes only an id and a digest there, and mints nothing for a child block it refuses (§3.4). |
 | **A write that changes the rendering** (a marker written on its own line still lands inside a construct the segmenter cannot see) | not solved, and §3.4 says so rather than implying otherwise: a write preserves bytes, not rendering. §5.4's advice to authors is what reduces it, and the tree profile measured at 0 of 2417 documents where the baseline measured 159. |
 | **Scope creep into an annotation product** | core stays at identity + resolution; annotation is a separate, layered spec (§14). |
-<!-- stay:K6J3h42A hash=sha256:a23324e95096 -->
+<!-- stay:K6J3h42A hash=sha256:72b799029da3 -->
 
 ## 14. Non-goals
 <!-- stay:x3XFUhd4 hash=sha256:2f59dc50d4cf -->

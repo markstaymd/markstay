@@ -54,9 +54,11 @@ attribute syntax over the HTML comment.
 | cleanup | ~5% | ~96% |
 
 Structure-preserving operations (translate, targeted edit) keep markers whether or not
-the model is told. Full-document regeneration (rewrite, "clean up") destroys almost all
-markers when the model is not told: a spot check of a naive cleanup stripped 0 of 10
-HTML comments. Told to preserve them, the same model kept 10 of 10.
+the model is told. Full-document regeneration drops them when the model is not told: a
+rewrite keeps 37% and a "clean up" 5%. For the two HTML comment forms (with and without a
+hash), four of the five models kept none in a naive cleanup, and Opus kept all of them in
+three of its four runs (two documents, two forms). Told to preserve them, every model kept
+every HTML comment, on every task.
 
 **3. Frontmatter placement does not help; it hurts.** Putting ids in a YAML
 frontmatter map instead of inline scores *worse* (45% naive / 84% instructed): models
@@ -67,8 +69,8 @@ file does not protect it, and no inline syntax falls below 97.5% when instructed
 survival was roughly GPT-4o-mini 70% / Haiku 73% / Kimi 76% / Sonnet 82% / Opus 90%.
 Better models preserve a little more, but the instruction dominates the model. Adding
 a third vendor family (Moonshot's Kimi K2.6) corroborates the headline: 100% instructed
-survival on every inline syntax but the MDX comment, which lost one cleanup cell of
-eight, so the preservation-contract result is not specific to Anthropic or OpenAI.
+survival on every inline syntax but the MDX comment, where Kimi lost one of its eight cells
+(a cleanup), so the preservation-contract result is not specific to Anthropic or OpenAI.
 
 ## Conclusions
 
@@ -79,7 +81,7 @@ eight, so the preservation-contract result is not specific to Anthropic or OpenA
  markers. That makes two things mandatory rather than optional:
  1. an explicit preservation instruction injected into any agent that edits a
  markstay document ("preserve every `<!-- stay:... -->` marker exactly"), which
- restores survival to 100%;
+ kept every HTML comment in this eval, and 97.5% of the MDX form;
  2. a post-edit [linter](linter.md) that detects dropped, duplicated, or relocated
  ids, so silent loss becomes a caught error.
 - **Do not pursue frontmatter placement for durability.** It is worse. A separate sidecar
@@ -102,7 +104,9 @@ That second study now exists as a separate, deterministic eval:
 [`tools/eval/attachment/`](https://github.com/markstaymd/markstay/tree/master/tools/eval/attachment)
 (findings in `FINDINGS.md`). Headline: with every marker stripped, on lexically distinct
 prose, the hash and quote tiers re-attach 99% of ids correctly with zero false attachment
-(the exact `hash` tier alone does 81%). Near-duplicate blocks are the failure mode: on
+across the nine kinds of edit measured (the exact `hash` tier alone does 81%). A later
+test outside those nine, a paragraph replaced by an unrelated one, left the old id on the
+replacement in 1 of 46 cases. Near-duplicate blocks are the failure mode: on
 the resolver through version 1.10, content recovery binds to the wrong twin about 3% of
 the time even with a margin guard. So content recovery is best-effort evidence, and a
 surviving id token is the stronger signal where text cannot separate two blocks.

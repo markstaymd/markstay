@@ -25,10 +25,13 @@ Marker parsing and hashing are reused from the reference linter
 block operators with exact ground truth, so every id is scored right or wrong
 with no judge in the loop. The headline case strips all markers first (the
 AI-regeneration failure mode), forcing recovery onto hash + quote alone. Harness:
-`run_attach_eval.py`; raw results `results.{json,md}`; 89 self-test checks in
+`run_attach_eval.py`; raw results `results.{json,md}`; 118 self-test checks in
 `test_attach.py` (covering CommonMark-tree attachment, SPEC.md §5.2, and the
-experimental heading-path arms).
-<!-- stay:OHADOYsn hash=sha256:f46853a703b4 -->
+experimental heading-path arms). Four harnesses named below are not in the public copy
+of this directory: `measure_context.py` with `results_context.md`,
+`audit_cross_section.py` with `results_crosssection{,_churn50}.{json,md}`,
+`twin_corpus.py` and `item_eval.py`.
+<!-- stay:OHADOYsn hash=sha256:0910b3ed2f0a -->
 
 Two fixture sets: the marker-survival prose docs (lexically distinct blocks) and
 an adversarial fixture (`fixtures/near_dups.md`) of near-duplicate blocks that
@@ -172,9 +175,8 @@ settles "is the §9 hazard live" as **yes**, and it settles the direction as
 favourable.
 <!-- stay:XDrHCIsi hash=sha256:46552ce2058d -->
 
-Two reasons the bonus is weaker than §9 intends, both found while pinning this
-and both recorded in `../../SPEC_DECISIONS.md`:
-<!-- stay:GFQfRTYd hash=sha256:8a238c5b41ee -->
+Two reasons the bonus is weaker than §9 intends, both found while pinning this:
+<!-- stay:GFQfRTYd hash=sha256:6fd85bf384c7 -->
 
 1. `best_match` clamps each score to 1.0 before the guard, so for *structurally
    identical* blocks (the case §9 names the bonus for) the margin is always 0 and
@@ -203,10 +205,13 @@ the conformance corpus, the option flips `near-dup-margin-guard-detaches` from a
 correct detach to a committed near-duplicate.
 <!-- stay:IZKv4j07 hash=sha256:5942fa4f1ebc -->
 
-The window is applied; the clamp is not. See `../../SPEC_DECISIONS.md` for why
-they were separated and why the window was recorded as a nonconformance rather
-than as a future improvement.
-<!-- stay:5Xq44GTQ hash=sha256:019e2a82f3b9 -->
+The window is applied; the clamp change is not. They were separated because they are
+different kinds of change. §9 states the 48-character limit outright, so storing the
+whole neighbour was a nonconformance, owed a correction whatever the numbers said. §9
+does not say where clamping happens, so either reading conforms, and moving the clamp is
+a choice that has to earn its place. Lifting it in the guard costs the correct detach
+above, so the clamp stays.
+<!-- stay:5Xq44GTQ hash=sha256:4d8b57585fee -->
 
 ## 6. The stored-context window, corrected (2026-08)
 <!-- stay:e04cqyAw hash=sha256:6d02e2aa5f89 -->
@@ -667,9 +672,55 @@ whole chosen form: with markers stripped it equals `t23dk`, and in the copy tabl
 equals `carriers`. §9.2's child tiers keep removing claimed candidates: the same
 kept-rivals rule, applied to scratch copies of both child resolvers and run on
 `item_eval.py`'s matrix, scores 284 correct, 16 missed and 0 false of 324, against
-285, 15 and 0 for the shipped child rule. That probe is not in this tree; its
-record is `SPEC_DECISIONS.md` § What v1.11 decides about §9.1 assignment.
-<!-- stay:MH6NNLYV hash=sha256:a069c11614fd -->
+285, 15 and 0 for the shipped child rule. The two were to be aligned only if recall held
+and false attachment stayed 0, and recall fell: under in-place edits a claimed
+near-duplicate sibling can outscore the edited true item, and the margin fails. So the block
+and child tiers differ on purpose. That probe is not in this tree.
+<!-- stay:MH6NNLYV hash=sha256:61d9cc31ef32 -->
+
+## 10. A line map plus literal anchor text, without identity (2026-12)
+<!-- stay:cALjT01Q hash=sha256:e613525ef80c -->
+
+Review tools that carry comments across a rewrite often store no block id. They keep the
+previous text, map old lines to new ones with a line diff, accept the mapped lines when
+they match or resemble the commented text, and otherwise search the file for that text
+verbatim. A comment they cannot place is flagged, which counts here as detached. This
+section scores that mechanism against the shipped ladder with markers stripped, on the
+same edits. The scoring rules were fixed before the first run.
+<!-- stay:cPeiLy7O hash=sha256:6bb83db039a6 -->
+
+| corpus | ladder: recovery / misplaced | line map: recovery / misplaced |
+|---|---|---|
+| near_dups, nine operators (n=72) | 90.1% / 0 | 98.6% / 0 |
+| distinct prose, nine operators (n=180) | 98.9% / 0 | 97.2% / 0 |
+| near_dups, paragraph deleted above a near-twin (n=3) | - / 0 | - / 0 |
+| near_dups, block edited while a twin takes its old text (n=8) | 0% / **8** | 62.5% / **3** |
+| multi-section fixture, each block deleted (n=44) | - / 0 | - / **13** |
+| multi-section fixture, block edited while a twin takes its old text (n=46) | 0% / **46** | 100% / 0 |
+<!-- stay:pTDVRtSy hash=sha256:af066d2e07a7 -->
+
+**Each fails where the other holds.** The line map has position, so it keeps a block whose
+old wording now sits on a twin, where the ladder's stored hash names the twin alone and
+commits to it (finding 7, reached by an edit). It has no notion of ambiguity, so deleting a
+block that has a verbatim copy elsewhere moves the comment to the copy: 11 of the 13. There
+the ladder's hash tier refuses, because more than one stay recorded that hash, and the
+quote tier then detaches, on the margin in 9 and as contested in 2.
+<!-- stay:nNfoXyMF hash=sha256:99061eb19fe4 -->
+
+**A near-twin below a deleted one-line paragraph does not attract the comment** in the 3
+cases tested, though a first reading of the algorithm had suggested it would. The
+deleted line maps to the blank line after it, and a blank line matches nothing. Two
+shapes get past that. The other 2 of the 13 are two-line paragraphs that share their
+second line with the near-twin above, and the comment moves there. The ladder detaches
+both as unmatched: the near-twins are claimed by their own stays, and no unclaimed block
+is close. And in a probe added after the first result, deleting a list item above a
+near-twin item, with no blank line between, moves it in 3 of 3.
+<!-- stay:cYyaD6pn hash=sha256:0ef3f5c7d89e -->
+
+The line map is given the whole previous document, where a stay stores a hash and a
+quote. These are repeated edits to a few documents, so the counts show which shapes fail
+and not how often. With the marker present, §9.1 settles the id before any of this applies.
+<!-- stay:CMmylHrz hash=sha256:f7097e7e0b05 -->
 
 ## Limitations and next
 <!-- stay:bDKGV1Dh hash=sha256:5a77eea2831c -->
@@ -695,3 +746,56 @@ record is `SPEC_DECISIONS.md` § What v1.11 decides about §9.1 assignment.
   single case (finding 8). Real documents are the other way round: sampled here,
   52% to 90% of confusions have an offender in another section.
 <!-- stay:o2BIoqkh hash=sha256:abe768bdf2a8 -->
+
+## 11. A block diff of two versions, without identity (2026-12)
+<!-- stay:1aJt5gRo hash=sha256:2b8be43db723 -->
+
+A document diff answers a question close to this eval's: given the old version and the
+new one, which old block became which new one. The one scored here parses both versions,
+matches equal blocks in order, and inside each gap pairs an old block with a new one of
+the same kind that shares enough words. It stores nothing. The table sets it beside the
+shipped ladder with markers stripped, on the same edits, with the claims fixed before the
+first run. The diff is a released tool, run through its own command.
+<!-- stay:qy4blYvt hash=sha256:1b2737455e38 -->
+
+| corpus and edit | ladder: recovery / misplaced | block diff: recovery / misplaced |
+|---|---|---|
+| near_dups, eight operators that keep order (n=64) | 88.9% / 0 | 98.4% / 0 |
+| distinct prose, the same eight (n=160) | 98.7% / 0 | 98.7% / 0 |
+| multi-section fixture, the ten that keep order (n=440) | 72.6% / 0 | 99.5% / 0 |
+| near_dups, `reorder` (n=8) | 100% / 0 | 12.5% / 0 |
+| distinct prose, `reorder` (n=20) | 100% / 0 | 10.0% / 0 |
+| multi-section fixture, `reorder` (n=44) | 75.0% / 0 | 2.3% / **4** |
+| near_dups and multi-section, block edited while a twin takes its old text (n=54) | 0% / **54** | 77.8% / **12** |
+| all three, each block deleted (n=72) | - / 0 | - / 0 |
+| all three, each paragraph replaced by an unrelated one (n=46) | - / **1** | - / **46** |
+<!-- stay:11uomSaq hash=sha256:04764bdf8ec1 -->
+
+**For edits that leave blocks in order, a diff that holds both versions beats the
+ladder, or ties it on distinct prose.** The difference is repeated text. The ladder
+detaches a block whose near-twin fits as well, and order settles which twin is which. A
+tool that always has the previous version, and whose documents are edited in place, gets
+more from the diff than from a stripped stay's hash and quote.
+<!-- stay:z1VsMX86 hash=sha256:0b474a1f8980 -->
+
+**It fails on the two things a stay exists for.** A block that moves comes back as a
+deletion and an insertion: all 6 blocks the section operators move are lost, and the
+ladder keeps all 6. A paragraph replaced by an unrelated one is reported as that paragraph
+edited, 46 times in 46, because one old and one new paragraph in a gap are a pair whatever
+they say. Under §2.2 the replacement earns a new stay. The first failure is visible in the
+output and the second is not.
+<!-- stay:IaWYHABH hash=sha256:62b7f7c1206d -->
+
+**The ladder's 1 of 46 is its own.** In doc2 an unrelated sentence scores 0.43 on its text
+and 0.10 from unchanged neighbours, over the 0.5 threshold. With a second replacement
+sentence it misplaces none of 46. A replacement in the same slot keeps both neighbours, so
+it collects the whole context bonus, and none of the nine operators the bonus was priced
+on above makes that edit.
+<!-- stay:0d8sl2wn hash=sha256:e561992bf600 -->
+
+Two of the four claims fail. One is that the ladder misplaces no replacement. The other is
+that the diff misplaces a near-twin in the `reorder` of near_dups: that edit leaves it no
+gap to do it in. Swapping and editing two near-twin neighbours, a case added after the
+first run, makes it misplace both. The same limits as finding 10 apply: few documents,
+one edit per case, and no marker present.
+<!-- stay:NMvJKsp8 hash=sha256:d1eb511a6ba2 -->

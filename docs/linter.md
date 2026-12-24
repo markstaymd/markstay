@@ -1,7 +1,8 @@
 # Reference linter
 
 The [evaluation](evaluation.md) settled that an agent which is not told about markstay
-strips nearly every marker during a rewrite. The defence is to make silent loss a
+loses most markers when it rewrites a document, and nearly all of them when it cleans one
+up. The defence is to make silent loss a
 *caught* error rather than a quiet break of every downstream reference. That is what a
 linter is for, and it is the second of the two mandatory mitigations in the
 [specification](spec.md).
