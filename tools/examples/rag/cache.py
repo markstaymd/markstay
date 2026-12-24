@@ -9,7 +9,7 @@ document is a three-way diff of the old map against the new one:
 * **evict**   , id gone from the document             -> drop from the store
 
 A block that only *moved* keeps its id and its hash, so it lands in ``reuse``:
-movement costs zero re-embeds. This is the property the plan sells, expressed
+movement costs zero re-embeds. This is the property the example demonstrates, expressed
 once here and asserted by ``test_cache.py``. ``langchain_adapter.py`` maps the
 same contract onto LangChain's composite ``key_encoder``; the math is identical.
 """

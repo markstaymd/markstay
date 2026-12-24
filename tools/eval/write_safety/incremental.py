@@ -7,7 +7,7 @@ and §3.4's carrier text is raw source, so without the mask every marker this
 specification wrote sits in the prefix of every later carrier in its container:
 the second item of a stamped list and every row added to a stamped table would be
 permanently unstampable. This counts that, and it is the measurement behind the
-70.9% figure in SPEC.md §3.4 and SPEC_DECISIONS.md.
+70.9% figure in SPEC.md §3.4.
 
 One question per stamped child: with its own marker taken back out, as it would be
 the moment an author adds a sibling, does the rule still permit it? The rule is

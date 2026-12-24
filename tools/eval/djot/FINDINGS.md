@@ -33,7 +33,7 @@ an untagged branch.
 - **Fences hold.** A stay-shaped line inside a code block is content in all four, at top
   level, in a list item, indented four spaces, and after a fence its blockquote closed
   (`16`, `18`, `19`, `20`).
-- **There is a list-item carrier, which the plan said there was not.** `- {stay=X}`
+- **There is a list-item carrier, which was not expected before the run.** `- {stay=X}`
   then the text on the next line puts the stay on the item's paragraph in all four
   (`10`). It is the paragraph, not the item, so it is item identity only where an item is
   one paragraph.
@@ -68,7 +68,7 @@ an untagged branch.
 
 ## Corrections to what was believed before this run
 
-The plan's "already known" list came from one djot.js 0.3.2 probe. Two of its four
+The "already known" list this run started from came from one djot.js 0.3.2 probe. Two of its four
 points were 0.3.2 behaviour or wrong: attachment does not run forward across a blank
 line in any current reader, and there is a list-item paragraph carrier. The other two
 (key-value not `#id`, not a `%` comment) hold in every reader.
@@ -128,4 +128,4 @@ minor release. Same standing as Djot: measured, not built.
   behaviour against intent, not against the Djot spec.
 - djot.lua was not run. pandoc's reader is a separate Haskell implementation, so the
   four are three codebases plus two versions of one.
-- Not reviewed externally: the plan was parked at Phase 0 before its review gate ran.
+- Not reviewed externally: the work was parked before its review.

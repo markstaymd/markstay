@@ -25,6 +25,6 @@ test("demo: §9 recovery beats exact-match, never misattaches", () => {
 
 test("demo: the list and table are reported as skipped, not silently dropped", () => {
   const c = computeContrast();
-  assert.ok(c.nSupported < c.nTotal, "some blocks are below block granularity");
+  assert.ok(c.nSupported < c.nTotal, "this bridge does not map some blocks");
   assert.equal(c.nSupported + c.skipped.length, c.nTotal);
 });

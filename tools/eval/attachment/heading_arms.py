@@ -60,8 +60,8 @@ DOCS_DIR = HERE.parent / "docs"
 #
 # The D arms are **post-hoc**, added after the pre-registered ones ran, and the
 # reason is written down rather than smoothed over: every clamped bonus arm
-# moved the single-section negative control, which the plan's own rule calls
-# broken rather than effective. A bonus raises matched scores into the 1.0
+# moved the single-section negative control, which the rule in the docstring
+# calls broken rather than effective. A bonus raises matched scores into the 1.0
 # ceiling the clamp imposes, so on a document where everything matches it
 # collapses margins and detaches. Expressing the same preference as a penalty on
 # *mismatched* candidates is the same ranking without that side effect.

@@ -38,7 +38,8 @@ a nearby block. The eval scores a confident wrong attachment as the worst result
 and a DETACHED-when-truly-gone as correct.
 
 Marker parsing and hashing are reused from the reference linter, not
-reimplemented (per the handover): `parse_document`, `body_hash`, `normalize_body`.
+reimplemented, so the two cannot disagree on a marker or a hash:
+`parse_document`, `body_hash`, `normalize_body`.
 """
 
 from __future__ import annotations

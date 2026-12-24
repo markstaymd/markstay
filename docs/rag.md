@@ -197,7 +197,8 @@ The chunker, the adapter, the demo, and the frozen fixture ship in
 so the before/after above is inspectable with no clone of anything private, no network,
 and no API key. The example consumes the published
 [`markstay` package](implementations.md), the same Python core the chunker builds on, so
-it runs the way a real LangChain user would:
+it runs the way a real LangChain user would. The pinned LangChain packages need Python
+3.11 or newer:
 
 ```bash
 git clone https://github.com/markstaymd/markstay

@@ -35,7 +35,7 @@ filter applies to lint, diff, and commit-check reports.
 - **`tree/`** , §5.2-only vectors consumed solely by the remark adapter. The
   string runners would fail them by design, so they are not part of the core.
 
-Core count today: **580** (340 `spec/` + 240 `gen/`, 22 files).
+Core count today: **591** (351 `spec/` + 240 `gen/`, 22 files).
 
 ## Optional profiles
 
@@ -60,8 +60,8 @@ runner, and the note on each says which:
   adding a category to the corpus without touching the runners would pass as
   silence, which is the exact failure this project exists to catch.
 - `ADVERTISED_PROFILES` , what this runner implements. Both Python references
-  advertise both profiles and report `623/623 (580 core, 9 items, 34 rows)`.
-  JavaScript and Rust decline both and report `580/580 core`.
+  advertise both profiles and report `634/634 (591 core, 9 items, 34 rows)`.
+  JavaScript and Rust decline both and report `591/591 core`.
 - `CORE_VECTORS` , the core count, asserted so a whole file dropping out of
   collection is caught by something other than a smaller number nobody read.
 - `PROFILE_VECTORS` , the same guarantee for each ADVERTISED profile, so a runner
@@ -101,8 +101,8 @@ probe, and §9.2 child recovery. Three separate categories would let a runner
 advertise the profile while implementing only the half it found easy.
 
 The `items` category uses two of those shapes. Its first two `resolve` vectors are
-`eval/attachment/item_eval.py`'s `in-place-edit` cells on the near-duplicate
-shapes, with every marker gone: the edited item's siblings commit by sibling hash
+the `in-place-edit` cells of an item-recovery eval, which is not published, on the
+near-duplicate shapes, with every marker gone: the edited item's siblings commit by sibling hash
 and are claimed, and the edited item then commits at the quote tier because §9.2
 removes a claimed sibling from the quote pool. That is the rule §9.1's tier 3
 deliberately does not share, which keeps claimed blocks as rivals; kept as rivals
@@ -147,7 +147,7 @@ honestly, and requires a named vector to catch it:
 python3 conformance/mutation_check.py --differential
 ```
 
-`79/79 mutations behaved as declared` is the passing line, alongside
+`107/107 mutations behaved as declared` is the passing line, alongside
 `ok differential: 400 stripped and 400 marked generated pairs match
 resolver.resolve`, which also prints how often the marked pairs reached a
 duplicated id, a tier-1 claim, a contest and a committed merge, and fails if any

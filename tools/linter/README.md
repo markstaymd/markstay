@@ -2,7 +2,7 @@
 
 The post-edit safety net for markstay markers. The marker-survival eval
 (`../eval/FINDINGS.md`) settled that a regenerating agent which is not told about
-markstay strips nearly every marker (0/10 in a spot check), so silent loss has
+markstay loses most markers during a rewrite and nearly all during a cleanup, so silent loss has
 to become a *caught* error rather than a quiet break of every downstream
 reference. That is this tool's job.
 
@@ -59,14 +59,14 @@ Regeneration diff (`--before OLD.md NEW.md`):
 
 | Code | Level | Meaning |
 |------|-------|---------|
-| `DROPPED_ID` | error | id in the baseline, gone after the edit (the AI-rewrite failure mode) |
+| `DROPPED_ID` | error | an id carried by exactly one block stay in the baseline and by no block stay after the edit (the AI-rewrite failure mode). An id that survives only on a child (`subhash`) marker or on a marker attached to no block is still dropped, unless `ADOPTED_ID` applies, and the message says what carries it |
 | `ADOPTED_ID` | warn | a block stay rewritten in place as its list item's child stay (`subhash`), where `DROPPED_ID` would otherwise fire (SPEC.md §16, v1.10). Kept, and printed rather than passed in silence: the test is lexical, so check the marker sits on the item it names |
 | `DROPPED_CHILD_ID` | error | a child (`subhash`) id in the baseline that no marker carries after the edit, reported apart from `DROPPED_ID` so it is never named as its container's stay (SPEC.md §16, v1.9). Needs no `--child-blocks`: an item's marker stripped from a surviving item is the case it exists for, and an item deleted with its marker blocks the way a deleted section does |
 | `DUPLICATED_ID` | error | id appears more than once after the edit (copy without re-mint, or a regeneration collision) |
 | `RELOCATED_ID` | error | an id now sits on content that previously carried a *different* id (markers swapped), or it has moved off its block: its current block scores under 0.5 against its old text while that text survives on exactly one free block in the run above it (SPEC.md §11, v1.11; see [Relocation](#relocation)) |
 | `HASH_DRIFT` | warn | id present in both, content edited in place (hidden from text output by default, see [Hash drift](#hash-drift)) |
-| `NEW_ID` | info | id present only after the edit |
-| `CHILD_DROPPED` | error | an opt-in child id cannot be recovered from its parent, exact child hash, or sibling-scoped quote evidence. When it fires, `DROPPED_CHILD_ID` is not repeated for the same id |
+| `NEW_ID` | info | an id on a block stay after the edit that no single block stay carried in the baseline: absent from it, on more than one block stay there, or only on a child (`subhash`) marker or a marker attached to no block. No such id is checked for drift or relocation, and the message says which case it is. Under `--child-blocks`, also a child id the baseline did not carry on a child block |
+| `CHILD_DROPPED` | error | an opt-in child id cannot be recovered from its parent, exact child hash, or sibling-scoped quote evidence. The message says when a marker that is not on a child block still carries it. When it fires, `DROPPED_CHILD_ID` is not repeated for the same id |
 
 ## Child blocks
 
@@ -200,7 +200,7 @@ in a pipeline, read `--json` or the return tuple.
  open, or an HTML block, tracked through any block that begins after its container
  ends. A span followed by pandoc's `{=html}` is left live. So the scan reads every
  marker a renderer keeps and sometimes more, never fewer;
- `../eval/code_spans/differential.py` checks that against markdown-it-py, pandoc and
+ a test harness, which is not published, checks that against markdown-it-py, pandoc and
  remark-mdx.
 
 - **Leading YAML frontmatter is metadata, not a block.** It is skipped by both
@@ -263,7 +263,7 @@ id carried by one block before and after, whose hash changed, is reported when
 
 That is the shape the rule exists for. In this repo's own history it fires on
 13 of 168 edits, 7.7 per 100, and a hand census puts true relocations at 17, 10.1
-per 100 (`../eval/replay/FINDINGS.md`): a paragraph typed between a block and
+per 100: a paragraph typed between a block and
 its trailing marker takes the marker, and the original paragraph is
 left unmarked directly above. Clause 3 keeps a split from firing: a blank line
 typed into a paragraph leaves the marker on a short tail that the old text

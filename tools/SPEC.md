@@ -92,9 +92,9 @@ across versions this early.
 <!-- stay:yWJ6hDM3 hash=sha256:6d1a44589915 -->
 
 The rationale behind each call, and the prior art it rests on, live in a separate
-decision record kept beside this one. This file is the specification; that record is
+decision record, which is not published. This file is the specification; that record is
 the reasoning.
-<!-- stay:mSgoV8TQ hash=sha256:fe221d34942d -->
+<!-- stay:mSgoV8TQ hash=sha256:6be726907453 -->
 
 ## 1. Conformance language
 <!-- stay:ivd6cFYg hash=sha256:9e13989af911 -->
@@ -746,17 +746,17 @@ example it cannot be sure about stays a marker, which is version 1.11's reading 
 example. The opposite error would lose a stay without a word. A conforming writer cannot
 produce a marker the scan hides: it writes a block marker on its own line, where the HTML
 form opens an HTML block and the MDX form opens an expression, and a child marker last on
-its line (§5.5, §5.6), where no closer follows it. The harness is `eval/code_spans/`. It
+its line (§5.5, §5.6), where no closer follows it. The test harness, which is not published,
 generates documents from the fragments that make inline code hard (backtick runs of
 several lengths, escapes, pipes, `{=html}`, tags and autolinks holding a backtick, links,
 images, labels and reference definitions, MDX comments, HTML block openers and closers
 behind list and quote prefixes, fences, blank lines, CRLF, a leading byte-order mark) and checks every marker the
 scan hides against markdown-it-py with and without GFM tables, with `--pandoc` against
-pandoc's `commonmark` reader, and for an MDX-form marker against remark-mdx. Its README gives the runs and their counts. Its first generator could not build
+pandoc's `commonmark` reader, and for an MDX-form marker against remark-mdx. Its first generator could not build
 a link, an MDX comment or a block that outlives its container, and review found a lost
 stay in each, which is why those stops exist: a measurement covers the fragments it was
 given and no more.
-<!-- stay:xMQPKPiE hash=sha256:53cfd20a580b -->
+<!-- stay:xMQPKPiE hash=sha256:fd8b8be5f101 -->
 
 **What it does to §3.4.** A string §3.5 makes content is not one of a carrier text's
 plain markers either, so §3.4 no longer masks it. At §5.5's carrier the v1.8 span mask
@@ -2155,9 +2155,8 @@ normalization for matching. The id has moved off when all three hold:
 Otherwise the change is hash drift (§8), a warning. The bounds are exact: a current
 block scoring exactly 0.5 has not moved off, and a candidate scoring exactly 0.8
 counts. On this repository's own history the moved-off test fires on 13 of 168
-edits, all of them real relocations, out of 17 a hand census found
-(`eval/replay/FINDINGS.md`).
-<!-- stay:1eeLdW6d hash=sha256:da499b5e7da1 -->
+edits, all of them real relocations, out of 17 a hand census found.
+<!-- stay:1eeLdW6d hash=sha256:984d275c9504 -->
 
 **What the test gets wrong, accepted.** Three edits are reported although no id
 moved, and each blocks a commit. A split whose tail is then reworded: clause 3 no
@@ -2281,8 +2280,8 @@ resolved in v1.6, §5.6.)
  with an outdated state).
 <!-- stay:LqV4Hdw9 hash=sha256:01667873988a -->
 
-See `research/` (and the site's prior-art page) for the full survey and sources.
-<!-- stay:zLdRNoDL hash=sha256:2aae1677c95c -->
+See the site's [prior-art page](https://markstay.org/prior-art/) for the survey and its sources.
+<!-- stay:zLdRNoDL hash=sha256:e3682f1bb64e -->
 
 ## 16. Conformance summary
 <!-- stay:f6YC7K0X hash=sha256:d995f806087a -->
@@ -2467,7 +2466,7 @@ NOT stamp, hash, or attach a marker to it.
 
 | Version | What it changed |
 |---------|-----------------|
-| **1.12** | Extends §3.3 to a closed inline code span (§3.5): a marker-shaped string that opens inside one is content, so it identifies no block, is hashed with the body (§8), and does not make its block stamped. The span is found by a left-to-right line scan over each stretch of non-blank lines outside a §3.3 fence, pairing a backtick run with the next run of the same length on its line. The scan stops for the rest of the stretch wherever a renderer could read the marker as a live comment: an unpaired run, a backtick inside a marker-shaped string, an escaped backtick, a `<`, a `{`, a `]` opening a link destination, title, label or definition (an ordinary link is passed over), a `[` left open, or an HTML block, tracked through openers met after its container ends and then to a blank line, with a leading byte-order mark set aside on the first line. A span holding a `|` stops the scan too, and one followed by `{=html}` stays live. Every stop can only leave a marker live, checked against markdown-it-py, pandoc's `commonmark` reader and remark-mdx (`eval/code_spans/`). A quoted marker is no longer one of §3.4's plain markers, so a row carrier that holds one refuses, and in a §5.6 row it owns nothing and stays in the row's hashed body. Migration has §3.3's two cases: a stayed block quoting a marker drifts once, and a block whose only stay was a quote needs one minted. The JavaScript and Rust cores implement it as a mandatory rule (§16). |
+| **1.12** | Extends §3.3 to a closed inline code span (§3.5): a marker-shaped string that opens inside one is content, so it identifies no block, is hashed with the body (§8), and does not make its block stamped. The span is found by a left-to-right line scan over each stretch of non-blank lines outside a §3.3 fence, pairing a backtick run with the next run of the same length on its line. The scan stops for the rest of the stretch wherever a renderer could read the marker as a live comment: an unpaired run, a backtick inside a marker-shaped string, an escaped backtick, a `<`, a `{`, a `]` opening a link destination, title, label or definition (an ordinary link is passed over), a `[` left open, or an HTML block, tracked through openers met after its container ends and then to a blank line, with a leading byte-order mark set aside on the first line. A span holding a `|` stops the scan too, and one followed by `{=html}` stays live. Every stop can only leave a marker live, checked against markdown-it-py, pandoc's `commonmark` reader and remark-mdx. A quoted marker is no longer one of §3.4's plain markers, so a row carrier that holds one refuses, and in a §5.6 row it owns nothing and stays in the row's hashed body. Migration has §3.3's two cases: a stayed block quoting a marker drifts once, and a block whose only stay was a quote needs one minted. The JavaScript and Rust cores implement it as a mandatory rule (§16). |
 | **1.11** | Makes §9.1 assign blocks exclusively. Before tier 1 the anchors collapse to one per id, the last read. A block committed at a tier is claimed for the weaker tiers, and every stay is evaluated at a tier before any commit there. A duplicated id resolves only among the blocks that carry its marker, by hash and then by quote, and otherwise detaches; it never falls through, so a copy edited after its paste leaves the id on the verbatim original, and an original edited after the paste gives it to the copy. Tier 2 needs the stored hash recorded by one stay and held by one unclaimed block. Tier 3 ranks every block, takes the best unclaimed one as the target and keeps claimed blocks as rivals, so claiming a rival cannot open a margin; stays that select one target all commit if their quotes sit at disjoint places in it, decided exactly by a stated procedure with a cap of 16, and all detach otherwise. The score a detached stay reports is stated. §9.2 tier 0 states its own container rule in full instead of pointing at §9.1, unchanged in behaviour, and §10 names the contest refusal `contested` for a resolver that exposes reasons. §11 defines a relocated id: besides the swap, an id whose block scores under 0.5 against its old text while exactly one block in the run of unowned blocks above scores 0.8 or more, and whose block is not a piece of the old text, is a linter error rather than hash drift; three false reports are accepted and stated. §5.3 adds a writer refusal: a leading span rejected as frontmatter only for a blank line in its payload gets no inserted marker and no minted stay, because other tools still parse it as YAML; recognition and readers are unchanged, and the claim that everything else fails towards a stray warning is narrowed to readers. The grammar, identity, hashing and §9's scoring are unchanged. |
 | **1.10** | Takes one case out of §16's dropped block stay: a block stay rewritten in place as a child stay keeps its id and is reported as a non-blocking warning, `ADOPTED_ID`, instead. The test is lexical and needs no §5.5 or §5.6 segmentation: one marker without `subhash` before the edit and one with it after, on a single line shared with other text, in a block with no multi-line marker whose opening line (its first, or the first after a leading ATX heading and marker-only lines) opens a list item, with no thematic break, empty item, heading-led line or line beginning with `>`, `<`, `|` or a fence from there to the marker, no blank-line-spanning HTML block opened anywhere above it, at the same offset in that block's marker-stripped source, unchanged, whose normalized body no other block in either document has. It covers a tool adopting a hand-written stay on a list item as that item's own stay, which every conforming linter had reported as a drop; the warning keeps a shape the approximation misjudges from passing in silence. It reads the block the linter's own segmenter selects, so the answer agrees inside §5.4's agreement subset and can split outside it. Every other change of a block stay into a child marker in the same document remains a drop. Readers, writers, the grammar, identity, hashing and recovery are unchanged. |
 | **1.9** | Closes a gap in §16's linter requirement. A child stay (§5.5, §5.6) that leaves a document is a dropped id: carried by exactly one marker in the baseline, that marker carrying the exact `subhash` key, and by no marker after the edit. It is an error, reported apart from a dropped block stay so that §16's reader rule still holds, and it is an error when the item went with it, matching a section deleted with its stay. The check compares keys and ids only, so it binds every linter whether or not it implements child identity. Version 1.6's reader rule had been implemented by filtering child markers out of the id index every diff read, and nothing replaced them, so a hand edit that stripped one item's marker was reported clean by every conforming linter. Readers, writers, the grammar, identity, hashing and recovery are unchanged. |
@@ -2481,7 +2480,7 @@ outright and three outside the scope it was reading, and withdrawn. Deciding cor
 | **1.2** | Excludes leading YAML frontmatter from segmentation under both segmenters (§5, §5.3), and restates the two segmenters' agreement condition as the agreement subset (§5.4), which v1.1 stated too narrowly. Normative change to §5; grammar, identity, hashing, and recovery unchanged. A marker already stamped onto frontmatter usually becomes an orphan error. |
 | **1.1** | Adds CommonMark-tree attachment (§5.2) as an optional segmenter, so a loose list, a blank-line fence, or a blockquote with an internal blank line can carry a single stay. Adds no requirement to a baseline tool and changes no marker's meaning; its statement of when the two segmenters agree was corrected in 1.2. |
 | **1.0** | The marker grammar (§3, §4), the identity model (§2, §7), blank-line attachment (§5), hash normalization (§8), quote recovery and the commit rule (§9), the detached state (§10), and the AI editing contract (§11). |
-<!-- stay:wpHe8SeN hash=sha256:c76841a0815b -->
+<!-- stay:wpHe8SeN hash=sha256:21cd28268fe0 -->
 
 markstay does **not** offer a compatibility guarantee across versions at this
 stage. Where a version corrects a defect, it corrects it rather than carrying the

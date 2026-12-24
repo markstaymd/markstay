@@ -4,8 +4,8 @@
 `run_py.py` asks "does the reference still agree with the corpus". This asks the
 question that matters for an interop standard: **would a plausible second
 implementation of SPEC.md §9 be caught?** A vector nothing can fail is
-decoration, which is the failure this whole repair started from (see
-SPEC_DECISIONS.md, "What pinning the QUOTE tier settled").
+decoration, which is the failure this whole repair started from: the corpus had
+no vector for a successful QUOTE recovery, the tier most able to be wrong.
 
 Each mutation below is a reading of §9 a competent implementer could arrive at
 honestly, or an off-by-one an implementer could make. The check runs the whole
@@ -530,7 +530,8 @@ MUTATIONS = [
     # of additively to every candidate.
     ("apply the bonus only to candidates within 0.01 of the best body score",
      {"bonus_tiebreak_only": 0.01}, "caught"),
-    # The surviving candidate from the 2026-08 clamp re-pricing (SPEC_DECISIONS.md).
+    # The one clamp alternative measured in 2026-08 that recovered more twins and
+    # added no false attachment.
     # Unlike `guard_clamp: False` it leaves `near-dup-margin-guard-detaches` alone,
     # so the only vectors it reaches are the two about genuinely identical twins. It
     # is a mutation here, not the reference, because adopting it would change a

@@ -8,7 +8,7 @@ side (``lint_document``, ``body_hash``) and adds no new core primitive. The Lang
 ``langchain_adapter.py``; the cache decision in ``cache.py``.
 
 Preconditions enforced before any chunk is emitted (a poisoned cache is worse
-than a loud failure, plan Phase 1):
+than a loud failure):
 
 * **lint clean** , every lint *error* (duplicate id, malformed/orphan marker) plus
   the ``HASH_DRIFT`` *warning* (which core lint rates non-fatal) raises

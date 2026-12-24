@@ -303,12 +303,12 @@ the gate.
 false attachments are decided at the **hash** tier at score 1.0: a drifted block
 whose pristine twin still carries the stored body, which is finding 7's problem
 one tier above the one being measured. No quote-tier arm can move them, and the
-incompatibility was visible in the plan before the arms ran. The axis is not
+incompatibility was visible before the arms ran. The axis is not
 entirely inert, though, and the earlier draft of this finding was wrong to say so:
 lifting the **clamp** takes the count from four to five, and that fifth is a
 quote-tier commit. So the false-attach axis discriminates the clamp and not the
 heading path.
-<!-- stay:bclrYe4L hash=sha256:11d01c2fbc6d -->
+<!-- stay:bclrYe4L hash=sha256:2cdb56962517 -->
 
 ### What the arms measured
 <!-- stay:hhut2bkJ hash=sha256:2b06bc16316c -->

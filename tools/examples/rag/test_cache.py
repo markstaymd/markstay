@@ -154,7 +154,7 @@ def test_cache_decision_id_sets(name):
 
 
 def test_move_is_zero_reembeds():
-    """The property the plan sells, isolated and named."""
+    """The property the example demonstrates, isolated and named."""
     d = decide(index_map(chunk(BASE, "doc.md")), index_map(chunk(_move(), "doc.md")))
     assert d.reembed == set()
     assert d.reuse == set(ALL)

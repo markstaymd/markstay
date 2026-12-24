@@ -41,13 +41,13 @@ Rust cores and the adapters do not emit this diagnostic.
 
 | Code | Level | Meaning |
 |------|-------|---------|
-| `DROPPED_ID` | error | id in the baseline, gone after the edit (the AI-rewrite failure mode) |
+| `DROPPED_ID` | error | an id carried by exactly one block stay in the baseline and by no block stay after the edit (the AI-rewrite failure mode). An id that survives only on a child (`subhash`) marker or on a marker attached to no block is still dropped, unless `ADOPTED_ID` applies, and the message says what carries it |
 | `DROPPED_CHILD_ID` | error | a list item's or table row's own id: carried in the baseline by exactly one marker bearing the exact `subhash` key, and by no marker after the edit. Reported apart from `DROPPED_ID` so it is never named as its container's stay ([§16](spec.md#16-conformance-summary), v1.9) |
 | `ADOPTED_ID` | warn | a block stay rewritten in place as a child stay: one marker without `subhash` in the baseline, the same id on one marker with it after the edit, at the same place in a list item's line, with the block's marker-stripped source unchanged and its body shared by no other block. §16 lists the shapes the test refuses, which stay drops. The id is kept, not dropped ([§16](spec.md#16-conformance-summary), v1.10) |
 | `DUPLICATED_ID` | error | id appears more than once after the edit (copy without re-mint, or a regeneration collision) |
 | `RELOCATED_ID` | error | an id now sits on content that previously carried a *different* id (a swap), or, since v1.11, an id was moved off its block: an edit typed a block between a block and its trailing marker, so the marker now sits on new text and the old text is left above it, unmarked ([§11](spec.md#11-ai-editing-contract)) |
 | `HASH_DRIFT` | warn | id present in both, content edited in place |
-| `NEW_ID` | info | id present only after the edit |
+| `NEW_ID` | info | an id on a block stay after the edit that no single block stay carried in the baseline: absent from it, on more than one block stay there, or only on a child (`subhash`) marker or a marker attached to no block. No such id is checked for drift or relocation, and the message says which case it is. Under `--child-blocks`, also a child id the baseline did not carry on a child block |
 
 Any error-level finding exits non-zero, so the check gates a hook or an agent step
 directly.

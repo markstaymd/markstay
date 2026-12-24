@@ -762,29 +762,52 @@ def test_a_marker_that_moves_away_leaving_a_mention_is_a_move():
         check("and scored", res["arms"]["1"]["child hash, all docs"]["correct"] == 1)
 
 
+def _inline_example(attrs: str, row: bool) -> str:
+    """A marker quoted in a closed inline code span. Alone in the span it is content
+    to the parser (SPEC.md §3.5). A span showing a table row holds a `|`, where §3.5's
+    scan stops, so the parser still reads the marker. The line is prose either way: it
+    is not a row, and the marker in it is not a row's stay."""
+    marker = f"<!-- stay:{attrs} -->"
+    return f"`| cell {marker} |`" if row else f"`{marker}`"
+
+
 def test_an_inline_example_of_an_id_is_not_its_anchor():
     """The real item carries an id an earlier item shows as an example. The example
-    must not stand in for it, or every arm resolves to the example left behind."""
+    must not stand in for it, or every arm resolves to the example left behind. The
+    parser leaves out an example alone in its span; `crossfile` has to leave out one
+    in a span holding a `|` itself, so only that form exercises its filter."""
+    zero = "sha256:000000000000"
     real = "Rotate the staging credentials after the audit"
-    example = "- [ ] See `<!-- stay:aaaaaaaa subhash=sha256:000000000000 -->` for the form"
     item = f"- [x] {real} <!-- stay:aaaaaaaa subhash=sha256:{L.body_hash('[x] ' + real)[:12]} -->"
-    old = f"# T\n\n{example}\n{item}\n- [ ] Something else entirely stays here\n"
-    raw = L._build_child_anchors(old, X.MODE)
-    check("the shipped builder reads the example first", [a.id for a in raw][:1] == ["aaaaaaaa"] and "See" in raw[0].quote)
-    got = [a for a in X.child_anchors(old) if a.id == "aaaaaaaa"]
-    check("only the real item is the anchor", len(got) == 1 and real in got[0].quote)
-    after = X.Unit("a.md", X.parse(f"# T\n\n{example}\n- [ ] Something else entirely stays here\n"))
-    arch = X.Unit("b.md", X.parse(f"# A\n\n{item}\n"))
-    want = (1, _truth(arch, "aaaaaaaa"))
-    anchors = X.child_anchors(old)
-    check("store-wide hash finds the moved item", X.child_hash(anchors, [after, arch])["aaaaaaaa"][1] == want)
-    check("store-wide quote finds it", X.child_quote(anchors, [after, arch])["aaaaaaaa"][1] == want)
-    check("the pooled ladder finds it", X.child_ladder(anchors, [after, arch])["aaaaaaaa"][1] == want)
-    only = "- [ ] Shows `<!-- stay:bbbbbbbb subhash=sha256:000000000000 -->` and is not it\n"
-    check("an id only ever quoted has no anchor", not any(a.id == "bbbbbbbb" for a in X.child_anchors(only)))
-    quoted = "Shows `<!-- stay:cccccccc hash=sha256:000000000000 -->` first\n<!-- stay:dddddddd hash=sha256:000000000000 -->\n\n"
-    para = "- one item here <!-- stay:eeeeeeee subhash=sha256:000000000000 -->\n<!-- stay:ffffffff hash=sha256:000000000000 -->\n"
-    check("a real container keeps its id", {a.parent_id for a in X.child_anchors(quoted + para)} == {"ffffffff"})
+    for row in (False, True):
+        form = "quoted row" if row else "bare example"
+        example = f"- [ ] See {_inline_example(f'aaaaaaaa subhash={zero}', row)} for the form"
+        old = f"# T\n\n{example}\n{item}\n- [ ] Something else entirely stays here\n"
+        shipped = ["See" in a.quote for a in L._build_child_anchors(old, X.MODE)]
+        check(f"{form}: the shipped builder reads the example only in a row", shipped == ([True, False] if row else [False]))
+        anchors = X.child_anchors(old)
+        check(f"{form}: only the real item is the anchor",
+              [a.id for a in anchors] == ["aaaaaaaa"] and real in anchors[0].quote)
+        check(f"{form}: the parse places the id at the real item only",
+              X.summarize(X.parse(old)) == {"aaaaaaaa": [("child", 1)]})
+        after = X.Unit("a.md", X.parse(f"# T\n\n{example}\n- [ ] Something else entirely stays here\n"))
+        arch = X.Unit("b.md", X.parse(f"# A\n\n{item}\n"))
+        want = (1, _truth(arch, "aaaaaaaa"))
+        check(f"{form}: the example left behind does not hold the id", "aaaaaaaa" not in X.summarize(after.blocks))
+        for arm, find in (("hash", X.child_hash), ("quote", X.child_quote), ("ladder", X.child_ladder)):
+            check(f"{form}: store-wide {arm} finds the moved item", find(anchors, [after, arch])["aaaaaaaa"][1] == want)
+        only = f"- [ ] Shows {_inline_example(f'bbbbbbbb subhash={zero}', row)} and is not it\n"
+        check(f"{form}: an id only ever quoted has no anchor", X.child_anchors(only) == [])
+        # The container's own id. An example in the paragraph above is a control: a
+        # parent is read from its own block, so no filter is needed there. One inside
+        # the container's own item is what the filter has to leave out.
+        block_example = _inline_example(f"cccccccc hash={zero}", row)
+        own = f"<!-- stay:eeeeeeee subhash={zero} -->\n<!-- stay:ffffffff hash={zero} -->\n"
+        above = f"Shows {block_example} first\n<!-- stay:dddddddd hash={zero} -->\n\n- one item here {own}"
+        check(f"{form}: a real container keeps its id", {a.parent_id for a in X.child_anchors(above)} == {"ffffffff"})
+        inside = f"- list {block_example} first {own}"
+        check(f"{form}: a quoted id is not the container's", {a.parent_id for a in X.child_anchors(inside)} == {"ffffffff"})
+        check(f"{form}: nor is it placed on the container", "cccccccc" not in X.summarize(X.parse(inside)))
     # Two identical lists, one with a container stay: only its own items get that id.
     twin = "- same item in both lists"
     pair = (f"{twin} <!-- stay:11111111 subhash=sha256:000000000000 -->\n<!-- stay:22222222 hash=sha256:000000000000 -->\n\n"
@@ -792,8 +815,6 @@ def test_an_inline_example_of_an_id_is_not_its_anchor():
             f"{twin} <!-- stay:33333333 subhash=sha256:000000000000 -->\n")
     parents = {a.id: a.parent_id for a in X.child_anchors(pair)}
     check("a twin list does not lend its container id", parents == {"11111111": "22222222", "33333333": None})
-    tricky = "- list `<!-- stay:cccccccc hash=sha256:000000000000 -->` first <!-- stay:eeeeeeee subhash=sha256:000000000000 -->\n<!-- stay:ffffffff hash=sha256:000000000000 -->\n"
-    check("a quoted id is not the container's", {a.parent_id for a in X.child_anchors(tricky)} == {"ffffffff"})
 
 
 def test_a_mention_alone_is_not_a_destination():
