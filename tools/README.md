@@ -33,7 +33,7 @@ ids with a non-zero exit, so it can gate a git hook or an agent's post-edit step
 ```bash
 cd linter
 pip install markdown-it-py                  # test_lint.py needs it for the CommonMark tests
-python3 test_lint.py                       # 154/154 self-tests (119/154 without markdown-it-py)
+python3 test_lint.py                       # 156/156 self-tests (121/156 without markdown-it-py)
 python3 markstay_lint.py examples/annotated.md        # clean, exits 0
 python3 markstay_lint.py --before examples/annotated.md examples/regenerated.md
 ```

@@ -2341,12 +2341,6 @@ def _run_all():
     return failed
 
 
-if __name__ == "__main__":
-    import sys
-
-    sys.exit(1 if _run_all() else 0)
-
-
 def test_a_quoted_marker_in_a_row_cell_is_hashed_with_the_row():
     # §3.5 holds for a §5.6 row too: the quote stays an opaque token for finding
     # cell boundaries, and stays in the cell text the row hashes over.
@@ -2367,3 +2361,9 @@ def test_code_mask_inequality_against_a_non_set():
     code = L.code_lines("```\nx\n```\n")
     assert code != None and code != [] and code != {1}  # noqa: E711
     assert not (code != {1, 2, 3}) and code == {1, 2, 3}
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(1 if _run_all() else 0)
